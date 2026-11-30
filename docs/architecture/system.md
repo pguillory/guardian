@@ -1558,9 +1558,11 @@ and Fly's defaults. The operational decisions:
    section 6.3 and `lib/guardian/web/mcp/AGENTS.md`). An upgrade needs those rechecked
    and the MCP wire compared before and after.
 2. `peri` is transitive: Anubis 2.2.0 requires `~> 0.11.2`. It moves with Anubis.
-3. `hypex` is held at 1.x (`~> 1.1`). Version 2 changes the sketch representation and
-   register modules, and `count_distinct` merges sketches across nodes, so an upgrade
-   needs numerical regression checks and a plan for clusters running mixed versions.
+3. `hypex` (`~> 2.1`) computes `count_distinct` sketches, which TRACK counters share
+   between nodes. Guardian's state keeps hypex 1.x's shape, so nodes on either side of
+   that upgrade merge each other's ([hypex-2](../changes/hypex-2.md)). A test pins the
+   registers, a merge and the estimates to the values hypex 1.1.1 produced, so a hypex
+   upgrade that changes them fails it.
 4. The mmap NIF (`src/mmap.c`, `Guardian.Storage.Mmap`) and DistributedStream
    (`Guardian.Query.DistributedStream`) are vendored, with Guardian's own fixes, and are outside
    Hex updates. Do not reintroduce the `mmap` or `distributed_stream` Hex packages.

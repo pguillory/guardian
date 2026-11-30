@@ -92,7 +92,7 @@ defmodule Guardian.MixProject do
       {:elixir_make, ">= 0.0.0", runtime: false},
       {:exsync, ">= 0.0.0", only: :dev},
       {:freedom_formatter, ">= 0.0.0", only: :dev},
-      {:hypex, "~> 1.1"},
+      {:hypex, "~> 2.1"},
       {:jason, ">= 0.0.0"},
       {:req, "~> 0.7"},
       {:req_s3, "~> 0.2.5"},

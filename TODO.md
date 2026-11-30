@@ -529,6 +529,8 @@ privately, not in this repository.
       accepts a server with no certificate; reachable through the S3 rule store), the
       Debian base to trixie-20261123 (zlib DSA-6613) and cloudflared 2026.11.2; peri,
       hypex, Elixir 1.20/1.21 and OTP 29 held back (`docs/changes/dep-pass-2026-11-30.md`)
+- [x] hypex-2: update hypex to 2.1.0; sketches and estimates unchanged, pinned by a
+      test against hypex 1.1.1's values (`docs/changes/hypex-2.md`)
 - [x] mcp-serialized-tool-calls: upgrade Anubis to 2.2 so MCP sessions run
       independently, keeping the wire callers see
       (`docs/changes/mcp-serialized-tool-calls.md`)

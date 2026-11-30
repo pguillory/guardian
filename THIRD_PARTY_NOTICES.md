@@ -18,7 +18,7 @@ the release. Licenses are as each package declares them on Hex.
 | elixir_make | 0.10.1 | Apache-2.0 | build |
 | finch | 0.25.0 | MIT | release |
 | hpax | 1.1.0 | Apache-2.0 | release |
-| hypex | 1.1.1 | MIT | release |
+| hypex | 2.1.0 | MIT | release |
 | jason | 1.4.5 | Apache-2.0 | release |
 | mime | 2.0.7 | Apache-2.0 | release |
 | mint | 1.11.0 | Apache-2.0 | release |
