@@ -21,7 +21,7 @@ Where behavior was not verified, this document says so.
 
 ## 1. The shape of the system
 
-Guardian is one Elixir release (OTP 28, Elixir 1.19 in the production image) with
+Guardian is one Elixir release (OTP 28, Elixir 1.20 in the production image) with
 three native components written in C. Each machine runs the whole system: HTTP and
 MCP interfaces, the ingest path, a columnar storage engine over files on the
 machine's own disk, and a query engine. Machines that can see each other form a
@@ -1449,7 +1449,7 @@ need no configuration beyond the cookie.
 
 ### 10.1 Build
 
-The `Dockerfile` is a two-stage build. The builder (hexpm Elixir 1.19.7 on OTP 28.5.0.9,
+The `Dockerfile` is a two-stage build. The builder (hexpm Elixir 1.20.5 on OTP 28.5.0.9,
 Debian trixie) installs a C toolchain, fetches and
 compiles production dependencies (cached separately from source), writes the git
 commit into `priv/commit` for `Guardian.Build.commit/0`, and builds the release. The runner
@@ -1572,7 +1572,7 @@ and Fly's defaults. The operational decisions:
    only a C toolchain; don't add a dependency that needs a system library without
    weighing the install cost.
 
-The image uses Elixir 1.19.7 on OTP 28.5.0.9. See the
+The image uses Elixir 1.20.5 on OTP 28.5.0.9. See the
 [development guide](../guides/development.md) for the local Homebrew toolchain.
 
 ## 11. Testing

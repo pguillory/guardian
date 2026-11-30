@@ -158,7 +158,7 @@ Storage's shutdown budget plus the connector's drain (20 s at worst). The rest o
 
 ## Development
 
-Local Homebrew uses Elixir 1.19.3 with `erlang@28` (OTP 28.5.0.9).
+Local Homebrew uses Elixir 1.20.5 with `erlang@28` (OTP 28.5.0.9).
 [`docs/guides/development.md`](docs/guides/development.md) is the one home for the
 toolchain (including the OTP 28.2 crash fix), setup, hook installation and the
 checks: read it before running or changing them. Run `mix format` first; the

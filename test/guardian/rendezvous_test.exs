@@ -53,6 +53,8 @@ defmodule Guardian.RendezvousTest do
   end
 
   test "no candidates is an error" do
-    assert_raise FunctionClauseError, fn -> owner(:k, []) end
+    # Called dynamically: Elixir 1.20's type checker warns about the empty list at
+    # compile time.
+    assert_raise FunctionClauseError, fn -> apply(Guardian.Rendezvous, :owner, [:k, []]) end
   end
 end

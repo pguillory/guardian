@@ -531,6 +531,8 @@ privately, not in this repository.
       hypex, Elixir 1.20/1.21 and OTP 29 held back (`docs/changes/dep-pass-2026-11-30.md`)
 - [x] hypex-2: update hypex to 2.1.0; sketches and estimates unchanged, pinned by a
       test against hypex 1.1.1's values (`docs/changes/hypex-2.md`)
+- [x] elixir-1-20-5: build the image with Elixir 1.20.5, still on OTP 28.5.0.9, and
+      move the local toolchain to it (`docs/changes/elixir-1-20-5.md`)
 - [x] mcp-serialized-tool-calls: upgrade Anubis to 2.2 so MCP sessions run
       independently, keeping the wire callers see
       (`docs/changes/mcp-serialized-tool-calls.md`)
