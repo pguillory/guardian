@@ -12,7 +12,7 @@
 # to docker run. Fly's builders are native amd64.
 
 ARG ELIXIR_VERSION=1.20.5
-ARG OTP_VERSION=28.5.0.9
+ARG OTP_VERSION=29.1.3
 ARG DEBIAN_VERSION=trixie-20261123-slim
 
 # Set by BuildKit for the target platform: selects the cloudflared stage below.

@@ -533,6 +533,9 @@ privately, not in this repository.
       test against hypex 1.1.1's values (`docs/changes/hypex-2.md`)
 - [x] elixir-1-20-5: build the image with Elixir 1.20.5, still on OTP 28.5.0.9, and
       move the local toolchain to it (`docs/changes/elixir-1-20-5.md`)
+- [x] otp-29: build the image on Erlang/OTP 29.1.3 and move the local toolchain to
+      it; system.md 10.4 records the dependency policy and the remaining holds (peri,
+      Elixir 1.21) (`docs/changes/otp-29.md`)
 - [x] mcp-serialized-tool-calls: upgrade Anubis to 2.2 so MCP sessions run
       independently, keeping the wire callers see
       (`docs/changes/mcp-serialized-tool-calls.md`)

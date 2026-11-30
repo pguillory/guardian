@@ -2,9 +2,9 @@
 
 ## Prerequisites
 
-- Elixir and Erlang/OTP: the image pins Elixir 1.20.5 and OTP 28.5.0.9 in the
+- Elixir and Erlang/OTP: the image pins Elixir 1.20.5 and OTP 29.1.3 in the
   [`Dockerfile`](../../Dockerfile). The local Homebrew setup uses the same Elixir
-  1.20.5 and OTP 28.5.0.9.
+  1.20.5 and OTP 29.1.3.
 - a C toolchain
 - `epmd`, which ships with Erlang, for the multi-node tests
 
@@ -13,30 +13,25 @@ warnings-as-errors checks.
 
 ## Local Homebrew runtime
 
-Use `erlang@28`, not the unversioned `erlang` formula, which tracks OTP 29.
-Homebrew's `elixir` 1.20.5 depends on `erlang` and is built on OTP 29, but it invokes
-`erl` from `PATH` and runs on OTP 28.5.0.9. OTP 28.2 can crash the VM when a process
-is killed while `re:run` yields
-([upstream issue](https://github.com/erlang/otp/issues/10432)); the fix shipped in
-[OTP 28.3](https://www.erlang.org/patches/otp-28.3).
-
-With Homebrew on Apple Silicon, link the installed `erlang@28` into
-`/opt/homebrew/bin` so ordinary `mix` commands and the pre-commit hook use it.
-Upgrading `elixir` upgrades and links the unversioned `erlang` too, so switch back
-afterwards:
+Use Homebrew's `elixir` and the unversioned `erlang` formula it depends on, which
+tracks OTP 29. When the image moves to a new Elixir or OTP release, move the local
+formulae with it, so tests run on the image's versions. With Homebrew on Apple
+Silicon, `erlang` links into `/opt/homebrew/bin`, where ordinary `mix` commands and
+the pre-commit hook find it. If a versioned formula such as `erlang@28` is linked
+instead, switch:
 
 ```sh
-brew unlink erlang
-brew link --force erlang@28
+brew unlink erlang@28
+brew link erlang
 elixir --version
-erl -noshell -eval '{ok, V} = file:read_file(filename:join([code:root_dir(), "releases", "28", "OTP_VERSION"])), io:put_chars(V), halt().'
+erl -noshell -eval '{ok, V} = file:read_file(filename:join([code:root_dir(), "releases", erlang:system_info(otp_release), "OTP_VERSION"])), io:put_chars(V), halt().'
 ```
 
-The installed runtime is OTP 28.5.0.9 with wxWidgets 3.2.12. When installing
+The installed runtime is OTP 29.1.3 with wxWidgets 3.2.12. When installing
 Homebrew runtimes, inspect dependency changes first; keep
 `HOMEBREW_NO_AUTO_UPDATE=1` and `HOMEBREW_NO_INSTALL_CLEANUP=1` set during a
-targeted switch. Do not run an unqualified `brew upgrade`: it relinks the unversioned
-`erlang` (OTP 29) over `erlang@28`.
+targeted switch. Do not run an unqualified `brew upgrade`: it can move `elixir` or
+`erlang` past the image's versions.
 
 Existing BEAM processes retain their original runtime until restarted. Use a
 scratch checkout for isolated builds: Guardian's native compilation writes to

@@ -21,7 +21,7 @@ Where behavior was not verified, this document says so.
 
 ## 1. The shape of the system
 
-Guardian is one Elixir release (OTP 28, Elixir 1.20 in the production image) with
+Guardian is one Elixir release (OTP 29, Elixir 1.20 in the production image) with
 three native components written in C. Each machine runs the whole system: HTTP and
 MCP interfaces, the ingest path, a columnar storage engine over files on the
 machine's own disk, and a query engine. Machines that can see each other form a
@@ -1449,7 +1449,7 @@ need no configuration beyond the cookie.
 
 ### 10.1 Build
 
-The `Dockerfile` is a two-stage build. The builder (hexpm Elixir 1.20.5 on OTP 28.5.0.9,
+The `Dockerfile` is a two-stage build. The builder (hexpm Elixir 1.20.5 on OTP 29.1.3,
 Debian trixie) installs a C toolchain, fetches and
 compiles production dependencies (cached separately from source), writes the git
 commit into `priv/commit` for `Guardian.Build.commit/0`, and builds the release. The runner
@@ -1550,29 +1550,46 @@ and Fly's defaults. The operational decisions:
 
 ### 10.4 Dependency pins
 
-`mix.lock` pins the full resolved graph. A few dependencies are held back on purpose:
+`mix.lock` pins the full resolved graph. Dependency passes take every dependency
+(Hex packages, Elixir, Erlang/OTP, the Debian base and cloudflared) to its newest
+release once that release has been public for about a week or two, majors included,
+and absorb routine behavior changes with tests. A dependency is held back only for a
+concrete reason, listed here and rechecked every pass:
 
 1. `anubis_mcp` is pinned at exactly 2.2.0. Guardian's MCP router and server keep the
    wire Anubis 0.16 produced by adjusting 2.x behavior and using some of its internals
    (the session registry, the default request dispatch, the field DSL's schema form;
    section 6.3 and `lib/guardian/web/mcp/AGENTS.md`). An upgrade needs those rechecked
    and the MCP wire compared before and after.
-2. `peri` is transitive: Anubis 2.2.0 requires `~> 0.11.2`. It moves with Anubis.
-3. `hypex` (`~> 2.1`) computes `count_distinct` sketches, which TRACK counters share
+2. `peri` is transitive, at 0.11.3: Anubis 2.2.0, still its latest release, requires
+   `~> 0.11.2`, so peri 0.12 waits for an Anubis release that accepts it rather than
+   running Anubis on a version it doesn't declare.
+3. Elixir 1.21: as of November 30, 2026 only release candidates exist. The image
+   stays on the newest stable Elixir, 1.20.5.
+
+Known gaps in taken versions, also rechecked every pass:
+
+1. OTP 29.1.3 embeds PCRE2 10.47, older than the 10.48 that OTP 28.5.0.9 had
+   ([otp-29](../changes/otp-29.md)). `RLIKE` and `replace` patterns run on it; move on
+   when an OTP 29 patch ships PCRE2 10.48 or later.
+
+Standing constraints:
+
+1. `hypex` (`~> 2.1`) computes `count_distinct` sketches, which TRACK counters share
    between nodes. Guardian's state keeps hypex 1.x's shape, so nodes on either side of
    that upgrade merge each other's ([hypex-2](../changes/hypex-2.md)). A test pins the
    registers, a merge and the estimates to the values hypex 1.1.1 produced, so a hypex
    upgrade that changes them fails it.
-4. The mmap NIF (`src/mmap.c`, `Guardian.Storage.Mmap`) and DistributedStream
+2. The mmap NIF (`src/mmap.c`, `Guardian.Storage.Mmap`) and DistributedStream
    (`Guardian.Query.DistributedStream`) are vendored, with Guardian's own fixes, and are outside
    Hex updates. Do not reintroduce the `mmap` or `distributed_stream` Hex packages.
-5. `req` (`~> 0.7`) is the object store's S3 client (`Guardian.ObjectStore.S3`), for its SigV4 signing; its HTTP
+3. `req` (`~> 0.7`) is the object store's S3 client (`Guardian.ObjectStore.S3`), for its SigV4 signing; its HTTP
    stack (Finch, Mint) was already in the graph through Anubis.
-6. No system library is linked. Hyperscan and libjq were dropped so the build needs
+4. No system library is linked. Hyperscan and libjq were dropped so the build needs
    only a C toolchain; don't add a dependency that needs a system library without
    weighing the install cost.
 
-The image uses Elixir 1.20.5 on OTP 28.5.0.9. See the
+The image uses Elixir 1.20.5 on OTP 29.1.3. See the
 [development guide](../guides/development.md) for the local Homebrew toolchain.
 
 ## 11. Testing
