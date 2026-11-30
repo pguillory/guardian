@@ -12,8 +12,8 @@
 # to docker run. Fly's builders are native amd64.
 
 ARG ELIXIR_VERSION=1.19.7
-ARG OTP_VERSION=28.5.0.8
-ARG DEBIAN_VERSION=trixie-20261104-slim
+ARG OTP_VERSION=28.5.0.9
+ARG DEBIAN_VERSION=trixie-20261123-slim
 
 # Set by BuildKit for the target platform: selects the cloudflared stage below.
 ARG TARGETARCH
@@ -27,15 +27,15 @@ ARG RUNNER_IMAGE="debian:${DEBIAN_VERSION}"
 # sets the mode itself. The version and hashes are written here, not as build args, so
 # they change together: a bump edits all of these lines.
 FROM scratch AS cloudflared-amd64
-ADD --checksum=sha256:97bb3b02d23a5980fc9c15a1a270e692da1923f103f920d5b16d4931d5ab55e7 \
+ADD --checksum=sha256:56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf \
   --chmod=0755 \
-  https://github.com/cloudflare/cloudflared/releases/download/2026.11.1/cloudflared-linux-amd64 \
+  https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-linux-amd64 \
   /cloudflared
 
 FROM scratch AS cloudflared-arm64
-ADD --checksum=sha256:b155cec3e48e489cfb8e5c602769fb8c771083018d8881d68b4d18a791567c5a \
+ADD --checksum=sha256:04a7b7f08bce85d56b26ffe1fdbfbb21a074495a363d16f0783c40e25b5c5281 \
   --chmod=0755 \
-  https://github.com/cloudflare/cloudflared/releases/download/2026.11.1/cloudflared-linux-arm64 \
+  https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-linux-arm64 \
   /cloudflared
 
 FROM cloudflared-${TARGETARCH} AS cloudflared

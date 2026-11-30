@@ -525,6 +525,10 @@ privately, not in this repository.
       not reachable), bandit 1.15.0, finch 0.25.0, nimble_pool 1.2.0, telemetry 1.4.3
       and cloudflared 2026.11.1; peri, hypex, Elixir 1.20 and OTP 29 held back
       (`docs/changes/dep-pass-2026-11-20.md`)
+- [x] dep-pass-2026-11-30: Erlang/OTP 28.5.0.9 for CVE-2026-124286 (TLS 1.2 client
+      accepts a server with no certificate; reachable through the S3 rule store), the
+      Debian base to trixie-20261123 (zlib DSA-6613) and cloudflared 2026.11.2; peri,
+      hypex, Elixir 1.20/1.21 and OTP 29 held back (`docs/changes/dep-pass-2026-11-30.md`)
 - [x] mcp-serialized-tool-calls: upgrade Anubis to 2.2 so MCP sessions run
       independently, keeping the wire callers see
       (`docs/changes/mcp-serialized-tool-calls.md`)
