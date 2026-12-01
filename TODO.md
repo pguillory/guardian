@@ -558,8 +558,10 @@ privately, not in this repository.
       duplicate-clause checks (assessment P4)
 - [ ] refactor-table-name-check: one table-name check returning the error message
       (assessment P5)
-- [ ] check-partition-readiness: GROUP BY partitions skip no unready peer, unlike
-      `Cluster.connected_nodes/0`; confirm and decide (assessment possible bug 1)
+- [x] check-partition-readiness: GROUP BY partitions and ORDER BY ... LIMIT's workers
+      go only to ready nodes (`Cluster.connected_nodes/0`), not to a peer that is
+      starting or stopping (assessment possible bug 1)
+      (`docs/changes/refactor-assessment-2026-11-30.md`)
 - [ ] metadata-failure-message: `Cluster.Metadata` inspects a raw failure reason into
       a caller-facing error (assessment possible bug 2)
 - [x] mcp-serialized-tool-calls: upgrade Anubis to 2.2 so MCP sessions run

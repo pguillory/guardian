@@ -147,11 +147,19 @@ defmodule Guardian.Query.DistributedStream do
   `n` is its number of online schedulers, capped by the `:concurrency` option (default
   `:infinity`). A node whose lookup fails or times out gets no partitions, so a
   fan-out function picking from them routes its values to the other nodes.
+
+  The nodes asked are the `:nodes` option, by default `Guardian.Cluster.connected_nodes/0`:
+  this node and the peers whose Storage is ready, so no work goes to a peer that is
+  still starting or has begun to stop. That lookup raises `Guardian.Query.Error` for a
+  peer that does not say whether it is ready.
   """
   @spec partitions(keyword()) :: [partition()]
   def partitions(opts \\ []) when is_list(opts) do
     max_concurrency = Keyword.get(opts, :concurrency, :infinity)
-    {responses, _} = :rpc.multicall(__MODULE__, :node_schedulers, [], @partitions_timeout)
+    nodes = Keyword.get_lazy(opts, :nodes, &Guardian.Cluster.connected_nodes/0)
+
+    {responses, _} =
+      :rpc.multicall(nodes, __MODULE__, :node_schedulers, [], @partitions_timeout)
 
     # A node whose lookup fails (it lacks this module, or the call raised) gets no
     # partitions; its rows are routed to the others.

@@ -86,7 +86,8 @@ mind, and keep the comments in the file in step with them.
 1. A new exit reason goes in the `failure_reason` type, the moduledoc list, and
    `Guardian.Query.Failure.from_exit/1` together.
 2. Closures and the `node_schedulers/0` multicall run on other nodes by module name,
-   so every node must run the same build.
+   and `partitions/1` asks each peer's `Guardian.Storage.ready?/0` (through
+   `Guardian.Cluster.connected_nodes/0`), so every node must run the same build.
 3. Stage functions that tests run on peers live in
    `libtest/guardian/test/distributed_stream_stages.ex`: test modules aren't loaded there.
 4. Run `test/guardian/query/distributed_stream_test.exs`, `test/guardian/query/distributed_stream/`,

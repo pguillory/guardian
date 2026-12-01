@@ -67,6 +67,24 @@ Done as P1 below describes, with these specifics:
 
 Behavior-preserving; no product spec statement changes.
 
+### Possible bug 1 fixed: partitions only on ready nodes
+
+Confirmed by a test: a peer that had begun to stop (its prep_stop flag set, so
+`Storage.ready?/0` is false) still got GROUP BY partitions. The gap was wider than
+listed: ORDER BY ... LIMIT's random fan-out picks from the same `partitions/1`.
+`DistributedStream.partitions/1` now asks only `Guardian.Cluster.connected_nodes/0`
+(a `:nodes` option overrides it, for tests), so neither sends work to a peer that is
+starting or stopping. No remotely called name changes: it uses `Storage.ready?/0` and
+`node_schedulers/0`, both already called on other nodes. Pipeline closures from the
+changed module still need the same build on every node, so, as for any change to
+`DistributedStream`, queries during a rolling deploy can fail until every node runs it
+(spec section 10). A peer that does not say whether it is ready now fails
+the lookup with the usual "temporarily unavailable" error rather than silently getting
+no partitions; every table query already failed that way at its FROM step. The one
+new place is a query with no table that uses GROUP BY or ORDER BY, such as
+`SELECT 1 ORDER BY 1`, which now also asks the peers whether they are ready.
+No product spec statement changes.
+
 ## Projects
 
 Each is independent of the others; sizes are S (an hour or two), M (a day) or L.
@@ -183,7 +201,7 @@ is a leaf).
 
 ## Possible bugs
 
-None confirmed; each needs a closer look before a fix.
+Each needed a closer look before a fix; the first is fixed (above).
 
 1. GROUP BY partitions (`DistributedStream.partitions/1`) include every connected node
    that answers, with no readiness check, while `Cluster.connected_nodes/0` leaves out

@@ -958,9 +958,12 @@ Process structure and failure handling:
    collector's acknowledgement with no timeout, and a collector that is gone when the
    query asks for its first error fails the query, so a lost report is never success.
    HAVING's reassembly is not guarded; a crash there fails the query and is logged.
-6. A node that times out or fails DistributedStream's partition lookup
-   (`partitions/1`, a 5-second multicall) gets no GROUP BY partitions; its rows hash
-   to the others' partitions, so nothing is lost.
+6. GROUP BY's partitions and ORDER BY ... LIMIT's workers go only to the nodes in
+   `Guardian.Cluster.connected_nodes/0` (DistributedStream's `partitions/1`), so a peer
+   that is still starting or has begun to stop gets no work it would take down with it.
+   Among those, a node that times out or fails the partition lookup (a 5-second
+   multicall) gets no partitions; its rows hash to the others' partitions, so nothing
+   is lost.
 7. The query process and every worker, including the initial worker, put this node's
    heap limit on themselves as they start (`Guardian.Query.Limits.limit_heap/0`, section 5.7);
    routers do not. A process the limit kills exits `:killed`, which fails the query
@@ -1306,16 +1309,20 @@ on the same port.
 
 What clustering is used for:
 
-1. Queries: FROM fans out to `Guardian.Cluster.connected_nodes/0` and GROUP BY partitions span
-   every node (section 5.4). `connected_nodes/0` is this node plus each peer in
+1. Queries: FROM fans out to `Guardian.Cluster.connected_nodes/0`, and GROUP BY partitions span
+   the same nodes (section 5.4). `connected_nodes/0` is this node plus each peer in
    `Node.list/0` whose `Guardian.Storage.ready?/0` answers `true`: distribution starts
    before Guardian's applications, so a booting peer is connected while it is still
    loading segments, and asking it would fail every query, so a peer that answers
    `false` (or disconnects before answering) is left out. A peer that doesn't answer
    within 5 seconds, or whose check fails, raises `Guardian.Query.Error` ("Temporarily
    unavailable ... try again shortly") rather than being left out, so a stalled peer
-   fails the query or lookup instead of shortening its answer. Partition workers never
-   read Storage, so they also run on a starting node.
+   fails the query or lookup instead of shortening its answer. GROUP BY partitions and
+   ORDER BY ... LIMIT workers go to the nodes this same rule picks, so none runs on a
+   starting or stopping node. FROM and the partition lookup ask separately, so their
+   sets can differ for a moment; that splits no group (one aggregation uses one fixed
+   partition set) and loses no rows, and a peer that misses either check fails the
+   query.
 2. Metadata: `Guardian.Cluster.Metadata` calls every connected node with `:erpc.multicall`
    (60-second timeout) for its local schemas and adds them. If any node fails or times
    out, the lookup raises `Guardian.Query.Error` rather than return partial metadata.

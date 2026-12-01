@@ -120,7 +120,7 @@ defmodule Guardian.Cluster.MetadataTest do
       assert [table] in run_sql("SHOW TABLES")
       assert run_sql("DESC #{table}") == [["v"]]
       assert run_sql("SELECT * FROM #{table}") == [[1]]
-      # GROUP BY partitions still include it; their workers never read Guardian.Storage.
+      # GROUP BY partitions leave it out too, like FROM.
       assert run_sql("SELECT v, count() FROM #{table} GROUP BY v") == [[1, 1]]
 
       # Its Storage finishes starting, as at the end of a boot.

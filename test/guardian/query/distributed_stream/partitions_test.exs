@@ -33,12 +33,28 @@ defmodule Guardian.Query.DistributedStream.PartitionsTest do
                []
              )
 
-    partitions = Guardian.Query.DistributedStream.partitions()
+    # Named explicitly: by default only ready nodes are asked, and this peer can't say
+    # whether it is ready.
+    nodes = [node(), node]
+    partitions = Guardian.Query.DistributedStream.partitions(nodes: nodes)
     assert partitions == Enum.map(1..System.schedulers_online(), &{node(), &1})
 
     # Capped at 2, and at the schedulers there are (one under +S1).
     capped = Enum.map(1..min(2, System.schedulers_online()), &{node(), &1})
-    assert Guardian.Query.DistributedStream.partitions(concurrency: 2) == capped
-    assert Guardian.Query.DistributedStream.partitions(concurrency: 1) == [{node(), 1}]
+    assert Guardian.Query.DistributedStream.partitions(nodes: nodes, concurrency: 2) == capped
+
+    assert Guardian.Query.DistributedStream.partitions(nodes: nodes, concurrency: 1) ==
+             [{node(), 1}]
+  end
+
+  test "a peer that can't say whether it is ready fails the default lookup" do
+    assert_raise Guardian.Query.Error, ~r/Temporarily unavailable/, fn ->
+      Guardian.Query.DistributedStream.partitions()
+    end
+
+    # Also for a query with no table: its ORDER BY ... LIMIT fans out over partitions.
+    assert_raise Guardian.Query.Error, ~r/Temporarily unavailable/, fn ->
+      Guardian.Test.Query.run_sql("SELECT 1 ORDER BY 1")
+    end
   end
 end
