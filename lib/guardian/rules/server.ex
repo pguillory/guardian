@@ -134,7 +134,7 @@ defmodule Guardian.Rules.Server do
   defp boot(state) do
     case read_with_retry(state, 1_000) do
       {:ok, files} ->
-        case Publisher.activate(prepare(sources(files))) do
+        case Publisher.activate(RuleSet.prepare(sources(files))) do
           {:ok, _errors} ->
             table_count =
               Enum.count(Rules.published(), fn {_table, module} -> is_atom(module) end)
@@ -243,18 +243,13 @@ defmodule Guardian.Rules.Server do
     Map.new(files, fn {key, file} -> {key, file.source} end)
   end
 
-  # Whole-set preparation is shared by every admission path.
-  defp prepare(sources) do
-    RuleSet.prepare(sources)
-  end
-
   defp reload_state(state) do
     case read_set(state) do
       {:ok, files} ->
         if not state.stale and etags(files) == etags(state.files) do
           {:ok, state}
         else
-          case Publisher.activate(prepare(sources(files))) do
+          case Publisher.activate(RuleSet.prepare(sources(files))) do
             {:ok, _errors} -> {:ok, %{state | files: files, stale: false}}
             {:error, message, _errors} -> {:error, message, state}
           end
@@ -274,35 +269,42 @@ defmodule Guardian.Rules.Server do
   defp write_rule(state, table, name, source) do
     key = RuleSet.key(table, name)
 
-    cond do
-      (path_error = RuleSet.check_path(table, name)) != :ok ->
-        {:error, message} = path_error
-        {{:error, {:rejected, [message]}}, state}
+    with :ok <- RuleSet.check_path(table, name),
+         :ok <- check_size(key, source) do
+      case Lock.acquire(state.store, lock_key(), "#{node()}", lease_ms: @lock_lease_ms) do
+        {:ok, lock} ->
+          # The lock covers only the read, admission and store write; activation and
+          # the reload broadcast run after it is released.
+          result = locked_write(state, key, source)
+          release(lock)
+          finish_write(state, key, source, result)
 
-      is_binary(source) and byte_size(source) > RuleSet.max_file_bytes() ->
-        {{:error, {:rejected, ["#{key}: is over #{RuleSet.max_file_bytes()} bytes"]}}, state}
+        {:error, :busy} ->
+          {{:error, :busy}, state}
 
-      true ->
-        case Lock.acquire(state.store, lock_key(), "#{node()}", lease_ms: @lock_lease_ms) do
-          {:ok, lock} ->
-            locked_write(state, lock, key, source)
-
-          {:error, :busy} ->
-            {{:error, :busy}, state}
-
-          {:error, message} ->
-            {{:error, message}, state}
-        end
+        {:error, message} ->
+          {{:error, message}, state}
+      end
+    else
+      {:error, message} -> {{:error, {:rejected, [message]}}, state}
     end
   end
 
-  defp locked_write(state, lock, key, source) do
+  defp check_size(key, source) do
+    if is_binary(source) and byte_size(source) > RuleSet.max_file_bytes(),
+      do: {:error, "#{key}: is over #{RuleSet.max_file_bytes()} bytes"},
+      else: :ok
+  end
+
+  # Runs under the write lock. Returns `{:saved, files, validation, etag}` for a write
+  # the store accepted, or `{:error, reason}` with the caller's error.
+  defp locked_write(state, key, source) do
     case read_set(state) do
       {:ok, files} ->
         # `state.files` stays the set last activated until a save activates `files`:
         # a reload compares ETags with it, so advancing it here without activating
         # would make the next reload skip rules another writer saved.
-        before = prepare(sources(files))
+        before = RuleSet.prepare(sources(files))
 
         after_sources =
           case source do
@@ -310,35 +312,31 @@ defmodule Guardian.Rules.Server do
             source -> Map.put(sources(files), key, source)
           end
 
-        validation = prepare(after_sources)
+        validation = RuleSet.prepare(after_sources)
         # Admission compares only the errors this write adds to the stored set:
         # broken sets must remain repairable file by file.
         new_errors = RuleSet.new_errors(before.errors, validation.errors)
 
         cond do
           source == :delete and not Map.has_key?(files, key) ->
-            release(lock)
-            {{:error, "no rule file #{key}"}, state}
+            {:error, "no rule file #{key}"}
 
           new_errors != [] ->
-            release(lock)
-            {{:error, {:rejected, Enum.map(new_errors, & &1.message)}}, state}
+            {:error, {:rejected, Enum.map(new_errors, & &1.message)}}
 
           not purge_everywhere(Publisher.hashes(validation)) ->
-            release(lock)
-            {{:error, Publisher.too_recent_message()}, state}
+            {:error, Publisher.too_recent_message()}
 
           true ->
-            save(state, lock, key, source, files, validation)
+            store_write(state, key, source, files, validation)
         end
 
       {:error, message} ->
-        release(lock)
-        {{:error, message}, state}
+        {:error, message}
     end
   end
 
-  defp save(state, lock, key, source, files, validation) do
+  defp store_write(state, key, source, files, validation) do
     result =
       case source do
         :delete ->
@@ -355,33 +353,32 @@ defmodule Guardian.Rules.Server do
       end
 
     case result do
-      {:ok, etag} ->
-        release(lock)
-
-        files =
-          if source == :delete,
-            do: Map.delete(files, key),
-            else: Map.put(files, key, %{etag: etag, source: source})
-
-        {state, local_error, errors} =
-          case Publisher.activate(validation) do
-            {:ok, errors} -> {%{state | files: files, stale: false}, nil, errors}
-            {:error, message, errors} -> {%{state | stale: true}, message, errors}
-          end
-
-        unconfirmed = broadcast_reload()
-        unconfirmed = if local_error, do: [node() | unconfirmed], else: unconfirmed
-
-        {{:ok, %{errors: Enum.map(errors, & &1.message), unconfirmed: unconfirmed}}, state}
-
-      {:error, :precondition_failed} ->
-        release(lock)
-        {{:error, "#{key} changed concurrently; retry"}, state}
-
-      {:error, message} ->
-        release(lock)
-        {{:error, "#{message}; #{key} #{@may_be_saved}"}, state}
+      {:ok, etag} -> {:saved, files, validation, etag}
+      {:error, :precondition_failed} -> {:error, "#{key} changed concurrently; retry"}
+      {:error, message} -> {:error, "#{message}; #{key} #{@may_be_saved}"}
     end
+  end
+
+  defp finish_write(state, key, source, {:saved, files, validation, etag}) do
+    files =
+      if source == :delete,
+        do: Map.delete(files, key),
+        else: Map.put(files, key, %{etag: etag, source: source})
+
+    {state, local_error, errors} =
+      case Publisher.activate(validation) do
+        {:ok, errors} -> {%{state | files: files, stale: false}, nil, errors}
+        {:error, message, errors} -> {%{state | stale: true}, message, errors}
+      end
+
+    unconfirmed = broadcast_reload()
+    unconfirmed = if local_error, do: [node() | unconfirmed], else: unconfirmed
+
+    {{:ok, %{errors: Enum.map(errors, & &1.message), unconfirmed: unconfirmed}}, state}
+  end
+
+  defp finish_write(state, _key, _source, {:error, reason}) do
+    {{:error, reason}, state}
   end
 
   defp release(lock) do
