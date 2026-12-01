@@ -17,7 +17,7 @@ defmodule Guardian.EngineTest do
              "score" => 10,
            }
 
-    assert Guardian.Storage.dump_table(table) == [%{"name" => "alice", "score" => 10}]
+    assert Guardian.Test.Storage.dump_table(table) == [%{"name" => "alice", "score" => 10}]
   end
 
   test "drops invalid nested values and keeps their siblings" do
@@ -46,7 +46,7 @@ defmodule Guardian.EngineTest do
     }
 
     assert ingest_event(table, event) == expected
-    assert Guardian.Storage.dump_table(table) == [expected]
+    assert Guardian.Test.Storage.dump_table(table) == [expected]
   end
 
   test "stores arrays mixing scalars, objects, and lists" do
@@ -61,7 +61,7 @@ defmodule Guardian.EngineTest do
     for event <- events do
       flat_row = Guardian.Storage.Flattening.flatten_event(event)
       assert ingest_event(table, event) == flat_row
-      assert flat_row in Guardian.Storage.dump_table(table)
+      assert flat_row in Guardian.Test.Storage.dump_table(table)
     end
   end
 
@@ -71,7 +71,7 @@ defmodule Guardian.EngineTest do
 
     expected = %{"x" => [1], "x..a" => [nil, 2], "y" => 1}
     assert ingest_event(table, event) == expected
-    assert Guardian.Storage.dump_table(table) == [expected]
+    assert Guardian.Test.Storage.dump_table(table) == [expected]
   end
 
   test "merges nested objects whose keys collide as strings" do
@@ -79,11 +79,11 @@ defmodule Guardian.EngineTest do
     event = %{"x" => %{"b" => 2}, x: %{a: 1}}
 
     assert ingest_event(table, event) == %{"x.a" => 1, "x.b" => 2}
-    assert Guardian.Storage.dump_table(table) == [%{"x.a" => 1, "x.b" => 2}]
+    assert Guardian.Test.Storage.dump_table(table) == [%{"x.a" => 1, "x.b" => 2}]
 
     event = %{"x" => [%{"b" => 2}], x: [%{a: 1}]}
     assert ingest_event(table, event) == %{"x..a" => [1], "x..b" => [2]}
-    assert %{"x..a" => [1], "x..b" => [2]} in Guardian.Storage.dump_table(table)
+    assert %{"x..a" => [1], "x..b" => [2]} in Guardian.Test.Storage.dump_table(table)
   end
 
   test "stores long strings and lists whole" do
@@ -94,7 +94,7 @@ defmodule Guardian.EngineTest do
 
     expected = %{"s" => string, "l" => list, "nested.s" => string}
     assert ingest_event(table, event) == expected
-    assert Guardian.Storage.dump_table(table) == [expected]
+    assert Guardian.Test.Storage.dump_table(table) == [expected]
   end
 
   test "returns atom keys as strings, as they are stored" do
@@ -140,7 +140,7 @@ defmodule Guardian.EngineTest do
     events = [%{"value" => 1}, %{"value" => 2}]
 
     assert ingest_events(table, events) == Enum.map(events, &{:ok, &1})
-    assert Guardian.Storage.dump_table(table) == events
+    assert Guardian.Test.Storage.dump_table(table) == events
   end
 
   test "batch outcomes preserve input order and continue after non-object events" do
@@ -157,7 +157,7 @@ defmodule Guardian.EngineTest do
              {:ok, last},
            ]
 
-    assert Guardian.Storage.dump_table(table) == [first, last]
+    assert Guardian.Test.Storage.dump_table(table) == [first, last]
     assert ingest_events(table, []) == []
     # Exercise invalid input at runtime without a compile-time type warning.
     assert_raise FunctionClauseError, fn ->
@@ -172,7 +172,7 @@ defmodule Guardian.EngineTest do
       ingest_events(table, [%{"value" => 1}, %{{:bad} => 2}, %{"value" => 3}])
     end
 
-    assert Guardian.Storage.dump_table(table) == [%{"value" => 1}]
+    assert Guardian.Test.Storage.dump_table(table) == [%{"value" => 1}]
   end
 
   @valid_table_names [
@@ -314,7 +314,7 @@ defmodule Guardian.EngineTest do
           ingest_events(table, [])
         end
 
-        assert Guardian.Storage.dump_table(table) == []
+        assert Guardian.Test.Storage.dump_table(table) == []
       end
     end
   end

@@ -122,7 +122,7 @@ defmodule Guardian.Query.NumericTest do
     on_exit(fn -> :ok = Guardian.Storage.delete_table(table) end)
 
     for {x, k} <- [{[[1]], 1}, {[[2]], 1}, {[3], 2}],
-        do: :ok = Guardian.Storage.append(table, k: k, x: x)
+        do: :ok = Guardian.Test.Storage.append(table, k: k, x: x)
 
     assert Enum.sort(run_sql("select k, max_n(x, 2), min_n_by(x, k, 2) from #{table} group by k")) ==
              [[1, nil, nil], [2, [[3]], [[3]]]]
@@ -139,8 +139,8 @@ defmodule Guardian.Query.NumericTest do
   test "a query summing past the float range answers null, not an error" do
     table = "numeric_sum_#{System.unique_integer([:positive])}"
     on_exit(fn -> :ok = Guardian.Storage.delete_table(table) end)
-    for v <- [1.0e308, 1.0e308, 1.0], do: :ok = Guardian.Storage.append(table, k: 1, v: v)
-    for v <- [@max, 1], do: :ok = Guardian.Storage.append(table, k: 2, v: v)
+    for v <- [1.0e308, 1.0e308, 1.0], do: :ok = Guardian.Test.Storage.append(table, k: 1, v: v)
+    for v <- [@max, 1], do: :ok = Guardian.Test.Storage.append(table, k: 2, v: v)
 
     assert Enum.sort(run_sql("select k, sum(v) from #{table} group by k")) ==
              [[1, nil], [2, @min]]

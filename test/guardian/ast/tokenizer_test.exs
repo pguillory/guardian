@@ -126,38 +126,6 @@ defmodule Guardian.AST.TokenizerTest do
     assert position(source, []) == {2, 0}
   end
 
-  test "truncate_after_semicolon" do
-    assert truncate_after_semicolon("12; 34;") == "12"
-    assert truncate_after_semicolon("12; 34;", 0, 0) == "12"
-    assert truncate_after_semicolon("12; 34;", 0, 1) == "12"
-    assert truncate_after_semicolon("12; 34;", 0, 2) == "12"
-    assert truncate_after_semicolon("12; 34;", 0, 3) == "12"
-    assert truncate_after_semicolon("12; 34;", 0, 4) == "12; 34"
-    assert truncate_after_semicolon("12; 34;", 0, 5) == "12; 34"
-    assert truncate_after_semicolon("12; 34;", 0, 6) == "12; 34"
-
-    assert truncate_after_semicolon("select 1; select 2;") == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 0) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 1) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 2) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 3) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 4) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 5) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 6) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 7) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 8) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 9) == "select 1"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 10) == "select 1; select 2"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 12) == "select 1; select 2"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 13) == "select 1; select 2"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 14) == "select 1; select 2"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 15) == "select 1; select 2"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 16) == "select 1; select 2"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 17) == "select 1; select 2"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 18) == "select 1; select 2"
-    assert truncate_after_semicolon("select 1; select 2;", 0, 19) == "select 1; select 2;"
-  end
-
   test "error reasons and positions" do
     # {source, reason, row, col}; col counts bytes, and only \n starts a row.
     for {source, reason, row, col} <- [

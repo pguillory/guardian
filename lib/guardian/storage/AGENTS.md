@@ -19,11 +19,13 @@ or `Guardian.Storage.get_column/2`; it never holds a segment PID or calls an int
 There is no xref check: keep to this by convention and in review. Tests under
 `test/guardian/storage` may use the internals. Other tests and the shared helpers in `libtest`
 may use them only to set up a segment's state or inject faults into its process
-(suspending, killing, or swapping a segment).
-The exceptions:
+(suspending, killing, or swapping a segment), and to read stored rows through the
+helpers listed here. The exceptions:
 
 - `Guardian.Test.Segments.segment_row/2` reads a flat row, for the tests under
   `test/guardian/storage` only.
+- `Guardian.Test.Storage.dump_table/1` and `table_row_count/1` read every row, or the
+  row count, of a table on one node, for tests that check exactly what was stored there.
 - `test/guardian/query/segment_reader_contract_test.exs` tests that a segment gone
   before its columns are read fails the query, naming it. Slow and vanishing segments
   mid-query are checked by hand (`docs/changes/async-default-tests.md`).
@@ -88,14 +90,13 @@ stack trace, or argument list from segment loading: they carry segment data. Nat
 column asserts on corrupt bytes still abort the VM: packed columns are not yet validated
 before the NIF reads them.
 
-Segment readers (`count`, `full`, `keys`, `schema`, `get_column`) are
+Segment readers (`count`, `keys`, `schema`, `get_column`) are
 monitored calls that return `{:error, {:segment_unavailable, reason}}` when the
 segment is gone or dies, instead of exiting the caller. Their timeout defaults to
-`:infinity` for queries. Storage's own callers use the bang readers (`count!`,
-`keys!`, `get_column!`), which wait at most 5 s so a hung segment
-can't block them and exit with only the reason's kind.
-`Guardian.Storage.schema/1` shares that budget and exit through
-`Segment.storage_read_timeout/0` and `Segment.exit_unavailable/1`. Registries never
+`:infinity` for queries. `Guardian.Storage.schema/1` instead waits at most 5 s per
+writable segment (`Segment.storage_read_timeout/0`), so a hung segment can't block it,
+and exits with only the reason's kind on a timeout (`Segment.exit_unavailable/1`),
+skipping a segment that is gone. Registries never
 call a segment, except deletion's stop; MutableSegments casts `persist`. Log an exit reason only through
 `Guardian.Failure.exit_kind/1`: a crash reason can carry rows.
 
@@ -138,10 +139,10 @@ that die, and `Segment.append/2` reports a segment that is gone as `{:error, :de
 the row is retried elsewhere. A segment that crashes while handling a row is not
 retried. Below Storage there is one append path, for flat rows that return explicit
 refusals: `MutableSegments.append/2` (the retry loop) and `Segment.append/2`. The
-wrappers live only in `Guardian.Storage`: `Guardian.Storage.append/2` flattens first,
-`Guardian.Storage.append_flattened/2` stores a row that is already flattened (as Engine does
-after validating it), and both raise `ArgumentError` on a segment's refusal, which
-`Guardian.Storage.append_flattened_result/2` returns as `{:error, :invalid_value}`. Exceptions
+wrappers live only in `Guardian.Storage`: `Guardian.Storage.append_flattened/2` stores a
+row that is already flattened (as Engine does after validating it) and raises
+`ArgumentError` on a segment's refusal, which `Guardian.Storage.append_flattened_result/2`
+returns as `{:error, :invalid_value}`. Exceptions
 and exits still propagate from every path and may occur after a row was stored. Engine
 does not catch them: the whole request fails. An unexpected insert failure crashes the
 segment, losing the rows it holds in memory, acknowledged ones included (spec section 12).
@@ -158,8 +159,8 @@ invalidates the cache, so hot-segment ingest slows with read load. An idle mutab
 segment keeps one packed copy per key read since its last append.
 
 Stored rows accept scalar/list/map values supported by `Guardian.Storage.Value`, whose rules
-come from the column NIF (`Guardian.Storage.Column.valid_value?/1`). `Guardian.Storage.append/2`
-flattens nested maps into dot-notation columns (`Segment.append/2` takes flat rows),
+come from the column NIF (`Guardian.Storage.Column.valid_value?/1`). Engine flattens
+nested maps into dot-notation columns before storing them (`Segment.append/2` takes flat rows),
 and rows stay flat when read: nothing rebuilds nested JSON from them. Column packing
 uses the native implementation under `src/column.c`. Persisted segments map their file
 with `Guardian.Storage.Mmap` (`src/mmap.c`), which closes the descriptor once the file is mapped

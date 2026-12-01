@@ -20,7 +20,7 @@ defmodule Guardian.Rules.RunnerTest do
     assert [{:ok, ^ran}, {:error, "event is not a JSON object"}, {:ok, %{"ran" => true}}] =
              Guardian.Engine.ingest_events(table, [spoofed, false, %{}])
 
-    assert MapSet.new(Guardian.Storage.dump_table(table)) ==
+    assert MapSet.new(Guardian.Test.Storage.dump_table(table)) ==
              MapSet.new([ran, %{"ran" => true}])
 
     # The convenience entry captures its own private arrival.

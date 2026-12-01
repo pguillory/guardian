@@ -2,15 +2,16 @@ defmodule Guardian.Rules.RuleSet do
   @moduledoc """
   Parses and validates a whole rule set: every rule file of every table, together.
 
-  `validate/1` takes the files as a map of store key (`<table>/<name>.gsql`) to
+  `prepare/1` takes the files as a map of store key (`<table>/<name>.gsql`) to
   source and returns, per table, either the table's `Guardian.Rules.Plan` (statements in run
   order) or its errors, plus the list of every error. Validation is pure: it reads
   nothing and has no state, so a write validates the set it would leave behind and a
   load validates what it found.
 
   Errors are maps with `:file` (the store key), `:line` (or nil), `:kind`, `:detail`
-  and `:message`. `error_key/1` identifies an error ignoring line numbers, so a write
-  that only moves lines does not make an old error new (`new_errors/2`).
+  and `:message`. `new_errors/2` identifies an error by its file, kind and detail,
+  ignoring line numbers, so a write that only moves lines does not make an old error
+  new.
   """
 
   @max_file_bytes 64 * 1024
@@ -20,14 +21,6 @@ defmodule Guardian.Rules.RuleSet do
 
   def max_file_bytes do
     @max_file_bytes
-  end
-
-  def max_files do
-    @max_files
-  end
-
-  def max_tables do
-    @max_tables
   end
 
   @doc "The store key of a rule file."
@@ -66,20 +59,12 @@ defmodule Guardian.Rules.RuleSet do
       else: {:error, Exception.message(%Guardian.Engine.InvalidTableNameError{table: table})}
   end
 
-  def valid_name?(name) when is_binary(name) do
+  defp valid_name?(name) when is_binary(name) do
     byte_size(name) <= 64 and String.match?(name, ~r/\A[a-z0-9_][a-z0-9_-]*\z/)
   end
 
-  def valid_name?(_name) do
+  defp valid_name?(_name) do
     false
-  end
-
-  @doc """
-  Validates `files` (store key => source). Returns `%{tables: %{table => {:ok, plan}
-  | {:error, errors}}, errors: errors}`. A table with any error has no plan.
-  """
-  def validate(files) when is_map(files) do
-    files |> prepare() |> Map.take([:tables, :errors])
   end
 
   @doc """
@@ -134,8 +119,8 @@ defmodule Guardian.Rules.RuleSet do
     }
   end
 
-  @doc "An error's identity ignoring its line: file, kind and detail."
-  def error_key(error) do
+  # An error's identity ignoring its line: file, kind and detail.
+  defp error_key(error) do
     {error.file, error.kind, error.detail}
   end
 

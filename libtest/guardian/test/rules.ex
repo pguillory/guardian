@@ -14,6 +14,15 @@ defmodule Guardian.Test.Rules do
   import ExUnit.Assertions, only: [assert: 1]
 
   @doc """
+  Validates `files` (store key => source) as a whole rule set, as a load or write
+  would. Returns `%{tables: %{table => {:ok, plan} | {:error, errors}}, errors: errors}`.
+  A table with any error has no plan.
+  """
+  def validate(files) when is_map(files) do
+    files |> Guardian.Rules.RuleSet.prepare() |> Map.take([:tables, :errors])
+  end
+
+  @doc """
   Compiles and loads a resolved plan as `module`, and deletes and soft-purges it when
   the test exits.
   Safe for async tests when each test uses a distinct module.

@@ -17,12 +17,12 @@ defmodule Guardian.Storage do
   by ID, and never holds a segment's PID. The segment processes, their registries and
   `Guardian.Storage.Schema` are internal (see `lib/guardian/storage/AGENTS.md`).
 
-  - `append/2`, `append_flattened/2`, `append_flattened_result/2` - Store a row
+  - `append_flattened/2`, `append_flattened_result/2` - Store a row
   - `segment_ids/1` - The IDs of a table's segments on this node
   - `segment_row_count/1`, `get_column/2` - Read a segment by ID
   - `schema/1`, `table_names/0`, `merge_schemas/2` - Inferred schemas
-  - `delete_table/1`, `delete_segment/1` - Delete segments
-  - `table_row_count/1`, `dump_table/1` - Expensive whole-table reads (tests)
+  - `delete_table/1`, `delete_segment/1` - Delete segments (the operator's remote
+    console; no interface calls them)
   - `native_counts/0` - Live file mappings and native columns, for `system_stats`
   - `ready?/0`, `data_dir/0`, `segment_dir/0`
 
@@ -39,7 +39,6 @@ defmodule Guardian.Storage do
   """
 
   alias Guardian.Storage.Column
-  alias Guardian.Storage.Flattening
   alias Guardian.Storage.Mmap
   alias Guardian.Storage.MutableSegments
   alias Guardian.Storage.ReadableSegments
@@ -107,14 +106,6 @@ defmodule Guardian.Storage do
   """
   def ready? do
     not Guardian.Application.stopping?() and Enum.all?(@names, &(Process.whereis(&1) != nil))
-  end
-
-  @doc """
-  Appends a row (a map or keyword list, possibly nested), flattening it into
-  dot-notation keys first. Raises `ArgumentError` if a segment refuses a value.
-  """
-  def append(table, row) when is_binary(table) do
-    append_flattened(table, Flattening.flatten_event(Map.new(row)))
   end
 
   @doc """
@@ -201,28 +192,6 @@ defmodule Guardian.Storage do
     ReadableSegments.delete_segment(segment_id)
   end
 
-  # Very expensive! Don't run in prod.
-  def dump_table(table) do
-    segment_ids(table)
-    |> Enum.flat_map(fn segment_id ->
-      {:ok, segment} = get_segment(segment_id)
-      count = Segment.count!(segment)
-      keys = Segment.keys!(segment)
-      events = List.duplicate(%{}, count)
-
-      Enum.reduce(keys, events, fn key, events ->
-        column = Segment.get_column!(segment, key)
-        values = column |> Column.to_list() |> Flattening.pad(count, nil)
-
-        SuperList.map(events, values, fn
-          event, nil -> event
-          event, value -> Map.put(event, key, value)
-        end)
-      end)
-    end)
-    |> Enum.sort()
-  end
-
   @doc """
   The schema of `table` on this node: its frozen segments' (from
   `Guardian.Storage.Schema`) merged with each writable segment's. Writable segments are
@@ -238,8 +207,8 @@ defmodule Guardian.Storage do
     {:ok, schema} = Schema.get_schema(table)
 
     Enum.reduce(segments, schema, fn segment, schema ->
-      # As for Segment's bang readers: this runs in its callers' processes (a cluster
-      # schema lookup), which must not wait on a hung segment forever.
+      # Bounded at 5 s: this runs in its callers' processes (a cluster schema lookup),
+      # which must not wait on a hung segment forever.
       case Segment.schema(segment, Segment.storage_read_timeout()) do
         {:ok, schema2} ->
           Schema.merge_schemas(schema, schema2)
@@ -249,29 +218,6 @@ defmodule Guardian.Storage do
 
         {:error, {:segment_unavailable, _reason}} ->
           schema
-      end
-    end)
-  end
-
-  @doc """
-  The number of rows in `table` on this node. Expensive: asks every segment. A segment deleted or expired during the count
-  is skipped, since its rows are gone. One that does not answer within 5 s, or crashes,
-  exits the caller with `{:segment_unavailable, kind}`.
-  """
-  def table_row_count(table) when is_binary(table) do
-    segment_ids(table)
-    |> Enum.reduce(0, fn segment_id, count ->
-      # Like the bang readers: wait at most 5 s, so a hung segment can't block a caller.
-      case read_segment(segment_id, &Segment.count(&1, Segment.storage_read_timeout())) do
-        {:ok, segment_count} ->
-          count + segment_count
-
-        {:error, {:segment_unavailable, reason}} ->
-          if reason in [:not_found, :noproc] or Segment.normal_exit?(reason) do
-            count
-          else
-            Segment.exit_unavailable(reason)
-          end
       end
     end)
   end

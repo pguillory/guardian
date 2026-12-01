@@ -18,6 +18,12 @@ defmodule Guardian.Storage.SegmentTest do
     end)
   end
 
+  # Whether the segment takes no more rows, read from its state without appending.
+  defp full(segment) do
+    state = :sys.get_state(segment)
+    {:ok, state.count >= state.capacity}
+  end
+
   # Writes `segment`'s columns to `filename` as persisting would, through its readers,
   # for segments without a table to name their own file.
   defp store(segment, filename) do

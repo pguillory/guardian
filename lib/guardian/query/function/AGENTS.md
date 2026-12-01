@@ -21,8 +21,8 @@ This file holds the editing rules.
 - Without `eval2/2`, a zero-argument `eval/0` runs once per row. A deterministic
   constant should define `eval2/2` with `Constant.duplicate/2` and
   `Evaluation.context_count/1`. Add non-deterministic functions to
-  `Guardian.Query.Evaluation.@non_deterministic_functions` so the test-only
-  `pre_eval/1` does not fold them; runtime queries do no compile-time folding.
+  `@non_deterministic_functions` in the test helper `Guardian.Test.ConstantFolding`
+  (`libtest`) so its `pre_eval/1` does not fold them; runtime queries do no compile-time folding.
 - Use `ColumnOrConstant.map`, not `Enum.map`, for column/constant values.
   Variable-arity functions evaluate every argument and use `map_n/2` for one call
   over each row's values. Never fold a capped string join through nested binary

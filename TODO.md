@@ -547,8 +547,9 @@ privately, not in this repository.
       toolchain-version-home and rules-write-lock-release landed with it, and the items
       below are its proposals and possible bugs
       (`docs/changes/refactor-assessment-2026-11-30.md`)
-- [ ] refactor-test-only-code: move test-only functions out of `lib/` and delete dead
-      ones (assessment P1)
+- [x] refactor-test-only-code: test-only functions moved out of `lib/` into `libtest/`
+      helpers and dead ones deleted (assessment P1)
+      (`docs/changes/refactor-assessment-2026-11-30.md`)
 - [ ] refactor-web-caller: one home for MCP caller fields and the query recorders'
       bounded send (assessment P2)
 - [ ] refactor-cluster-lookups: move the cluster-wide lookups under Query, keeping

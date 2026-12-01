@@ -48,7 +48,7 @@ defmodule Guardian.Query.FunctionRegistryTest do
   test "pre-evaluation keeps time aliases dynamic" do
     for source <- ["current_date", "current_timestamp"] do
       {:ok, expr} = Guardian.AST.parse_expression(source)
-      assert Guardian.Query.Evaluation.pre_eval(expr) == expr
+      assert Guardian.Test.ConstantFolding.pre_eval(expr) == expr
     end
   end
 

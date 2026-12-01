@@ -71,7 +71,7 @@ defmodule Guardian.Web.JsonApiTest do
              ],
            }
 
-    assert Guardian.Storage.dump_table(table) == [Enum.at(events, 0), Enum.at(events, 2)]
+    assert Guardian.Test.Storage.dump_table(table) == [Enum.at(events, 0), Enum.at(events, 2)]
   end
 
   test "/api/json/send_events leaves a dropped value out of the result; return_keys reads it as null" do
@@ -113,7 +113,7 @@ defmodule Guardian.Web.JsonApiTest do
                "results" => [%{"success" => true, "event" => expected}],
              }
 
-      assert Guardian.Storage.dump_table(table) == [%{"value" => 1, "nested.x" => 2}]
+      assert Guardian.Test.Storage.dump_table(table) == [%{"value" => 1, "nested.x" => 2}]
     end
   end
 
@@ -137,7 +137,7 @@ defmodule Guardian.Web.JsonApiTest do
                  List.duplicate(%{"success" => false, "error" => "event is not a JSON object"}, 2),
              }
 
-    assert Guardian.Storage.dump_table(table) == []
+    assert Guardian.Test.Storage.dump_table(table) == []
   end
 
   test "/api/json/send_events validates the entire request before storing anything" do
@@ -158,7 +158,7 @@ defmodule Guardian.Web.JsonApiTest do
       assert %{"status" => 400, "info" => message} = result
       assert is_binary(message)
       assert Map.keys(result) |> Enum.sort() == ["info", "status"]
-      assert Guardian.Storage.dump_table(table) == []
+      assert Guardian.Test.Storage.dump_table(table) == []
     end
   end
 
@@ -171,7 +171,7 @@ defmodule Guardian.Web.JsonApiTest do
              events: [%{"value" => 1}]
            ) == %{"status" => 401, "info" => "unauthorized"}
 
-    assert Guardian.Storage.dump_table(table) == []
+    assert Guardian.Test.Storage.dump_table(table) == []
   end
 
   test "/api/json/send_events rejects table names SQL cannot address" do

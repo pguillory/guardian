@@ -4,10 +4,10 @@ defmodule Guardian.SystemStatsTest do
   import Guardian.SystemStats
 
   test "records system_stats events through normal ingestion" do
-    count_before = Guardian.Storage.table_row_count("system_stats")
+    count_before = Guardian.Test.Storage.table_row_count("system_stats")
 
     assert :ok = record_metrics()
-    assert Guardian.Storage.table_row_count("system_stats") > count_before
+    assert Guardian.Test.Storage.table_row_count("system_stats") > count_before
   end
 
   test "stamps each system_stats event with a UTC timestamp" do

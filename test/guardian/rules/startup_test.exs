@@ -19,7 +19,7 @@ defmodule Guardian.Rules.StartupTest do
     assert [{:error, message}] = Guardian.Engine.ingest_events(bad, [%{}])
     assert message =~ "rules for #{bad} are invalid"
     assert message =~ "the event was not stored"
-    assert Guardian.Storage.dump_table(bad) == []
+    assert Guardian.Test.Storage.dump_table(bad) == []
   end
 
   test "invalid counter rules at boot invalidate only their table" do

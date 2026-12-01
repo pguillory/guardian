@@ -40,7 +40,7 @@ defmodule Guardian.LifecycleTest do
     Cluster.stop_on_exit(peer)
 
     for row <- rows do
-      :ok = :erpc.call(peer_node, Guardian.Storage, :append, [table, row])
+      :ok = :erpc.call(peer_node, Guardian.Test.Storage, :append, [table, row])
     end
 
     # Still in a partial mutable segment: nothing has been persisted yet.
@@ -52,7 +52,10 @@ defmodule Guardian.LifecycleTest do
     {peer, peer_node} = Cluster.start_peer(data_root)
     Cluster.stop_on_exit(peer)
 
-    assert Enum.sort_by(:erpc.call(peer_node, Guardian.Storage, :dump_table, [table]), & &1["v"]) ==
+    assert Enum.sort_by(
+             :erpc.call(peer_node, Guardian.Test.Storage, :dump_table, [table]),
+             & &1["v"]
+           ) ==
              rows
   end
 
@@ -72,10 +75,15 @@ defmodule Guardian.LifecycleTest do
     {peer, peer_node} = Cluster.start_peer(data_root)
     Cluster.stop_on_exit(peer)
 
-    for row <- persisted, do: :ok = :erpc.call(peer_node, Guardian.Storage, :append, [table, row])
+    for row <- persisted,
+        do: :ok = :erpc.call(peer_node, Guardian.Test.Storage, :append, [table, row])
+
     :ok = :erpc.call(peer_node, Guardian.Test.Segments, :await_persisted, [table])
-    for row <- mutable, do: :ok = :erpc.call(peer_node, Guardian.Storage, :append, [table, row])
-    assert :erpc.call(peer_node, Guardian.Storage, :table_row_count, [table]) == 15
+
+    for row <- mutable,
+        do: :ok = :erpc.call(peer_node, Guardian.Test.Storage, :append, [table, row])
+
+    assert :erpc.call(peer_node, Guardian.Test.Storage, :table_row_count, [table]) == 15
 
     Cluster.stop_storage(peer_node)
     :ok = :peer.stop(peer)
@@ -83,7 +91,10 @@ defmodule Guardian.LifecycleTest do
     {peer, peer_node} = Cluster.start_peer(data_root)
     Cluster.stop_on_exit(peer)
 
-    assert Enum.sort_by(:erpc.call(peer_node, Guardian.Storage, :dump_table, [table]), & &1["v"]) ==
+    assert Enum.sort_by(
+             :erpc.call(peer_node, Guardian.Test.Storage, :dump_table, [table]),
+             & &1["v"]
+           ) ==
              persisted ++ mutable
 
     assert length(Enum.to_list(:erpc.call(peer_node, Guardian.Storage, :segment_ids, [table]))) ==
@@ -121,7 +132,10 @@ defmodule Guardian.LifecycleTest do
     {peer, peer_node} = Cluster.start_peer(data_root)
     Cluster.stop_on_exit(peer)
 
-    assert Enum.sort_by(:erpc.call(peer_node, Guardian.Storage, :dump_table, [table]), & &1["v"]) ==
+    assert Enum.sort_by(
+             :erpc.call(peer_node, Guardian.Test.Storage, :dump_table, [table]),
+             & &1["v"]
+           ) ==
              rows
 
     assert legacy_table not in :erpc.call(peer_node, Guardian.Storage, :table_names, [])

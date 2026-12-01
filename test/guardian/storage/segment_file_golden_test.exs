@@ -71,7 +71,8 @@ defmodule Guardian.Storage.SegmentFileGoldenTest do
     count = length(rows())
 
     assert {:ok, ^count} = Segment.count(segment)
-    assert {:ok, true} = Segment.full(segment)
+    # Full: a loaded segment takes no more rows.
+    assert {:error, :full} = Guardian.Test.Segments.segment_append(segment, %{"n" => 0})
 
     assert {:ok, keys} = Segment.keys(segment)
 

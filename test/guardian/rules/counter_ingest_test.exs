@@ -120,7 +120,7 @@ defmodule Guardian.Rules.CounterIngestTest do
              })["results"] == [%{"success" => true, "event" => %{}}]
 
       # The forged timestamps are ordinary fields; no private coordinate was added.
-      first = Enum.find(Guardian.Storage.dump_table(table), &(&1["n"] == 1))
+      first = Enum.find(Guardian.Test.Storage.dump_table(table), &(&1["n"] == 1))
       assert first["timestamp"] == "1900-01-01 00:00:00"
       assert first["arrival_ms"] == 0
       refute Map.has_key?(first, "secret")
@@ -190,7 +190,7 @@ defmodule Guardian.Rules.CounterIngestTest do
 
     assert [{:ok, row}] = ingest(table, [%{"v" => 1}])
     refute Map.has_key?(row, "hits")
-    assert Guardian.Storage.dump_table(table) == [%{"v" => 1, "seen" => true}]
+    assert Guardian.Test.Storage.dump_table(table) == [%{"v" => 1, "seen" => true}]
   end
 
   test "unkeyed resubmissions count twice; completed HTTP/MCP keyed retries return only a receipt" do
@@ -214,7 +214,7 @@ defmodule Guardian.Rules.CounterIngestTest do
            }
 
     assert [{:ok, %{"hits" => 4}}] = ingest(table, [%{}])
-    assert length(Guardian.Storage.dump_table(table)) == 4
+    assert length(Guardian.Test.Storage.dump_table(table)) == 4
   end
 
   test "invalid counter writes save nothing and valid counters execute through generated modules" do
@@ -232,7 +232,7 @@ defmodule Guardian.Rules.CounterIngestTest do
       refute message =~ "secret_group"
 
       assert [%{kind: ^word}] =
-               Guardian.Rules.RuleSet.validate(%{"#{table}/a.gsql" => source}).errors
+               Guardian.Test.Rules.validate(%{"#{table}/a.gsql" => source}).errors
     end
 
     assert Guardian.Rules.list_rules(table) == {:ok, []}

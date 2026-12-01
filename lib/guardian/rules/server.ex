@@ -28,8 +28,8 @@ defmodule Guardian.Rules.Server do
 
   ## Writes
 
-  Under the store's write lock (a `Guardian.ObjectStore.Lock` on
-  `lock_key/0`): read the whole set from the store,
+  Under the store's write lock (a `Guardian.ObjectStore.Lock` on the store key
+  `_write.lock`): read the whole set from the store,
   apply the change, reject it if it adds an error the stored set did not have
   (`Guardian.Rules.RuleSet.new_errors/2`), soft-purge the old code of the modules the
   write will load, here and on every connected node (up to 10 s), save the one file
@@ -77,11 +77,6 @@ defmodule Guardian.Rules.Server do
   @lock_lease_ms 120_000
   @may_be_saved "may have been saved; list the rules to check; if it was, it takes effect " <>
                   "at the latest at the next successful rule write"
-
-  @doc false
-  def lock_key do
-    @lock_key
-  end
 
   def start_link(opts \\ []) do
     GenServer.start_link(__MODULE__, opts, name: __MODULE__)
@@ -271,7 +266,7 @@ defmodule Guardian.Rules.Server do
 
     with :ok <- RuleSet.check_path(table, name),
          :ok <- check_size(key, source) do
-      case Lock.acquire(state.store, lock_key(), "#{node()}", lease_ms: @lock_lease_ms) do
+      case Lock.acquire(state.store, @lock_key, "#{node()}", lease_ms: @lock_lease_ms) do
         {:ok, lock} ->
           # The lock covers only the read, admission and store write; activation and
           # the reload broadcast run after it is released.

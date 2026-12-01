@@ -677,10 +677,6 @@ defmodule Guardian.AST.Parser do
         {expr, tokens}
 
       [{:identifier, name}, {:punctuation, "("} | _tokens] ->
-        # {exprs, tokens} = parse_expression_list_and_closing_parenthesis!(tokens)
-        # expr = %FunctionCall{name: name, args: exprs}
-        # {expr, tokens}
-
         throw {:parse_error, "Invalid function #{name}", tokens_at_function}
 
       _ ->

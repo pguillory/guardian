@@ -148,23 +148,6 @@ defmodule Guardian.Query.Resolver do
     %SelectStatement{
       select_exprs: [
         %Identifier{name: "key"},
-        # %Guardian.AST.Node.Identifier{name: "count"},
-        # %Guardian.AST.Node.Identifier{name: "null_count"},
-        # %Guardian.AST.Node.As{
-        #   left: %AddOperator{
-        #     left: %Guardian.AST.Node.Identifier{name: "false_count"},
-        #     right: %Guardian.AST.Node.Identifier{name: "true_count"},
-        #   },
-        #   right: %Guardian.AST.Node.Identifier{name: "boolean_count"},
-        # },
-        # %Guardian.AST.Node.As{
-        #   left: %AddOperator{
-        #     left: %Guardian.AST.Node.Identifier{name: "int_count"},
-        #     right: %Guardian.AST.Node.Identifier{name: "float_count"},
-        #   },
-        #   right: %Guardian.AST.Node.Identifier{name: "number_count"},
-        # },
-        # %Guardian.AST.Node.Identifier{name: "string_count"},
       ],
       from_expr: %Identifier{name: "schema"},
       where_expr: %EqualOperator{

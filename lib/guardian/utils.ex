@@ -35,9 +35,4 @@ defmodule Guardian.Utils do
         hostname
     end
   end
-
-  def simultaneously(funcs, timeout \\ 5000) do
-    tasks = Enum.map(funcs, &Task.async/1)
-    Task.await_many(tasks, timeout)
-  end
 end

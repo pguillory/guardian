@@ -29,7 +29,7 @@ defmodule Guardian.Query.TemporariesTest do
       end
     else
       :counters.add(progress, 1, 1)
-      :ok = Guardian.Storage.append(table, k: rem(v, 7), v: 1)
+      :ok = Guardian.Test.Storage.append(table, k: rem(v, 7), v: 1)
       :counters.add(progress, 2, 1)
 
       receive do
@@ -48,8 +48,8 @@ defmodule Guardian.Query.TemporariesTest do
 
     test "the schema table" do
       table = table()
-      :ok = Guardian.Storage.append(table, a: 1, b: "x")
-      :ok = Guardian.Storage.append(table, a: 2)
+      :ok = Guardian.Test.Storage.append(table, a: 1, b: "x")
+      :ok = Guardian.Test.Storage.append(table, a: 2)
 
       assert run_sql(
                "select key, count, int_count, string_count from schema where table = '#{table}' order by key"
@@ -62,7 +62,7 @@ defmodule Guardian.Query.TemporariesTest do
 
     test "reassembled GROUP BY output" do
       table = table()
-      for v <- 1..10, do: :ok = Guardian.Storage.append(table, k: rem(v, 3), v: v)
+      for v <- 1..10, do: :ok = Guardian.Test.Storage.append(table, k: rem(v, 3), v: v)
 
       assert run_sql("select k, count(*) from #{table} group by k having count(*) > 3") ==
                [[1, 4]]
@@ -79,7 +79,7 @@ defmodule Guardian.Query.TemporariesTest do
     test "reassembly across temporaries loses and duplicates no rows" do
       table = table()
       n = 40_000
-      for k <- 1..n, do: :ok = Guardian.Storage.append(table, k: k)
+      for k <- 1..n, do: :ok = Guardian.Test.Storage.append(table, k: k)
 
       # Every group goes through reassembly; HAVING returns them a quarter at a time,
       # under the 10,000-row result limit.
@@ -165,7 +165,7 @@ defmodule Guardian.Query.TemporariesTest do
     test "read a stored column, and a missing one as nulls" do
       table = "snapshot_read_#{System.unique_integer([:positive])}"
       on_exit(fn -> :ok = Guardian.Storage.delete_table(table) end)
-      for v <- 1..3, do: :ok = Guardian.Storage.append(table, v: v)
+      for v <- 1..3, do: :ok = Guardian.Test.Storage.append(table, v: v)
       [id] = table |> Guardian.Storage.segment_ids() |> Enum.to_list()
       snapshot = Evaluation.snapshot!(id)
 

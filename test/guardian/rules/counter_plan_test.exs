@@ -56,7 +56,7 @@ defmodule Guardian.Rules.CounterPlanTest do
 
     preparation = RuleSet.prepare(files)
 
-    assert Enum.sort(Enum.map(RuleSet.validate(files).errors, & &1.kind)) ==
+    assert Enum.sort(Enum.map(Guardian.Test.Rules.validate(files).errors, & &1.kind)) ==
              [:counter_window, :expression]
 
     assert {:ok, %{resolved?: false}} = preparation.candidates["u"]
@@ -67,7 +67,7 @@ defmodule Guardian.Rules.CounterPlanTest do
     files = %{"t/a.gsql" => "TRACK c = count() LAST '1h'; LOOKUP prior = c"}
     plan = plan(files)
     assert Enum.map(plan.steps, & &1.kind) == [:lookup, :track]
-    assert RuleSet.validate(files).errors == []
+    assert Guardian.Test.Rules.validate(files).errors == []
     track_only = plan(%{"t/a.gsql" => "TRACK c = count() LAST '1h'"})
 
     lookup_only =

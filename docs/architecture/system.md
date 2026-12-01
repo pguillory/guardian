@@ -326,7 +326,7 @@ in a rule store: a local folder or an S3-compatible bucket (`lib/guardian/rules/
 the design and its reviews are `docs/changes/ingest-rules.md`).
 
 1. Parsing and validation: `Guardian.AST.Parser.parse_rules/1` parses a file (statement words
-   are matched by position, not reserved). `Guardian.Rules.RuleSet.validate/1` takes the whole
+   are matched by position, not reserved). `Guardian.Rules.RuleSet.prepare/1` takes the whole
    set and returns each table's resolved `Guardian.Rules.Plan` (dependencies ordered, UNSETs last,
    identical duplicates merged) or its errors: parse errors, paths and limits,
    invalid scalar/aggregate use, a field defined two ways and cycles.
@@ -881,8 +881,9 @@ clauses off from the outside in (`Guardian.Query.Executor` runs them):
    direction (`:asc` or `:desc`) and the integer limit.
 
 There is no cost model and no index: every plan scans every segment of the table.
-`Guardian.Query.Evaluation.pre_eval/1` can fold constant subexpressions, but the query path does
-not call it; constants are evaluated per segment as constant columns, which is cheap.
+The query path does no constant folding (the test helper
+`Guardian.Test.ConstantFolding` folds, to cross-check evaluation); constants are
+evaluated per segment as constant columns, which is cheap.
 
 ### 5.4 Distributed execution
 

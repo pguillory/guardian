@@ -118,33 +118,19 @@ defmodule Guardian.Storage.Segment do
     end
   end
 
-  @doc "Whether a segment's exit reason is a deliberate stop rather than a crash."
-  def normal_exit?(reason) when reason in [:normal, :shutdown] do
-    true
-  end
-
-  def normal_exit?({:shutdown, _}) do
-    true
-  end
-
-  def normal_exit?(_reason) do
-    false
-  end
-
-  # Reads (count, full, keys, schema, get_column) are monitored
+  # Reads (count, keys, schema, get_column) are monitored
   # calls with no timeout by default, so a slow segment is waited for, and a segment
   # that is gone or dies mid-call (including a remote one whose node disconnects)
   # returns `{:error, {:segment_unavailable, reason}}` at once. Queries rely on this
-  # to fail cleanly instead of crashing or hanging. Storage's own callers
-  # use the bang readers below instead, so a segment that hangs or dies crashes them
-  # as it always did instead of blocking them. A reply that arrives after a timeout is
-  # dropped.
+  # to fail cleanly instead of crashing or hanging. `Guardian.Storage.schema/1` instead
+  # passes `storage_read_timeout/0` for each writable segment and exits with
+  # `exit_unavailable/1` when one times out, so a hung segment can't block it; a
+  # segment that is gone is skipped. A reply that arrives after a timeout is dropped.
   @type read_error :: {:error, {:segment_unavailable, term()}}
 
-  # The bang readers are for Storage's own callers: they wait at most 5 s, and a
-  # failed read exits with only the reason's kind (`Guardian.Failure.exit_kind/1`),
-  # because the crash report must not carry the segment's rows.
-  # `Guardian.Storage.schema/1` uses the same budget and exit.
+  # `Guardian.Storage.schema/1` waits at most 5 s per segment, and its exit names only
+  # the reason's kind (`Guardian.Failure.exit_kind/1`), because the crash report must
+  # not carry the segment's rows.
   @storage_read_timeout 5_000
 
   @doc "How long Storage's own callers wait on a segment read: 5 s."
@@ -162,37 +148,9 @@ defmodule Guardian.Storage.Segment do
     exit({:segment_unavailable, Guardian.Failure.exit_kind(reason)})
   end
 
-  @doc "`count/2` for Storage's own callers: 5 s, and exits on failure."
-  def count!(segment) do
-    ok!(count(segment, @storage_read_timeout))
-  end
-
-  @doc "`keys/2` for Storage's own callers: 5 s, and exits on failure."
-  def keys!(segment) do
-    ok!(keys(segment, @storage_read_timeout))
-  end
-
-  @doc "`get_column/3` for Storage's own callers: 5 s, and exits on failure."
-  def get_column!(segment, key) do
-    ok!(get_column(segment, key, @storage_read_timeout))
-  end
-
-  defp ok!({:ok, value}) do
-    value
-  end
-
-  defp ok!({:error, {:segment_unavailable, reason}}) do
-    exit_unavailable(reason)
-  end
-
   @spec count(pid(), timeout()) :: {:ok, non_neg_integer()} | read_error()
   def count(segment, timeout \\ :infinity) do
     read(segment, :count, timeout)
-  end
-
-  @spec full(pid(), timeout()) :: {:ok, boolean()} | read_error()
-  def full(segment, timeout \\ :infinity) do
-    read(segment, :full, timeout)
   end
 
   defp read(segment, message, timeout) do
@@ -203,8 +161,8 @@ defmodule Guardian.Storage.Segment do
   end
 
   @doc """
-  Appends a row, already flattened into dot-notation keys (`Guardian.Storage.append/2`
-  flattens), to the segment atomically.
+  Appends a row, already flattened into dot-notation keys
+  (`Guardian.Storage.Flattening.flatten_event/1`), to the segment atomically.
 
   Returns `:ok` when the row is stored and the segment has room for more, and
   `{:ok, :full}` when the row is stored and filled the segment: it now holds
@@ -328,16 +286,6 @@ defmodule Guardian.Storage.Segment do
 
   def handle_call(:count, _, state) do
     {:reply, {:ok, state.count}, state}
-  end
-
-  def handle_call(:full, _, state) do
-    cond do
-      state.count < state.capacity ->
-        {:reply, {:ok, false}, state}
-
-      state.count == state.capacity ->
-        {:reply, {:ok, true}, state}
-    end
   end
 
   def handle_call({:append, row}, _, state) do

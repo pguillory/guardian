@@ -6,7 +6,7 @@ defmodule Guardian.Test.Segments do
 
   @doc """
   Appends a row that may be nested to `segment`, flattening it first as
-  `Guardian.Storage.append/2` does (`Guardian.Storage.Segment.append/2` takes flat rows).
+  `Guardian.Test.Storage.append/2` does (`Guardian.Storage.Segment.append/2` takes flat rows).
   """
   def segment_append(segment, row) do
     Guardian.Storage.Segment.append(

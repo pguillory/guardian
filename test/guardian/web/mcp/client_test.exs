@@ -235,7 +235,7 @@ defmodule Guardian.Web.MCP.ClientTest do
 
       assert send_events(Map.put(params, "events", [%{"value" => 2}]))["isError"] == true
       assert send_events(Map.put(params, "idempotency_key", ""))["isError"] == true
-      assert Guardian.Storage.dump_table(table) == params["events"]
+      assert Guardian.Test.Storage.dump_table(table) == params["events"]
 
       other = Map.put(params, "idempotency_key", "mcp-first")
       assert %{"results" => [_]} = send_events(other) |> decoded_result()
@@ -243,7 +243,7 @@ defmodule Guardian.Web.MCP.ClientTest do
       assert Guardian.Web.Ingest.send_events(other) ==
                {:ok, %{status: 200, duplicate: true, failed_events: 0}}
 
-      assert length(Guardian.Storage.dump_table(table)) == 2
+      assert length(Guardian.Test.Storage.dump_table(table)) == 2
     end
 
     test "MCP reports pending claims as tool errors and acknowledges mixed failures" do
@@ -273,7 +273,7 @@ defmodule Guardian.Web.MCP.ClientTest do
       assert response["isError"] == true
       assert [%{"text" => message}] = response["content"]
       assert message =~ "in flight"
-      assert Guardian.Storage.dump_table(table) == []
+      assert Guardian.Test.Storage.dump_table(table) == []
       send(holder.pid, :finish)
       assert Task.await(holder) == {:ran, :held}
 
@@ -283,7 +283,7 @@ defmodule Guardian.Web.MCP.ClientTest do
       assert send_events(mixed) |> decoded_result() ==
                %{"status" => 200, "duplicate" => true, "failed_events" => 1}
 
-      assert Guardian.Storage.dump_table(table) == [%{"value" => 1}]
+      assert Guardian.Test.Storage.dump_table(table) == [%{"value" => 1}]
     end
 
     test "ingests arbitrary nested keys and values, returning the flat row, and makes them queryable" do
@@ -308,7 +308,7 @@ defmodule Guardian.Web.MCP.ClientTest do
 
       stored = Map.reject(flat_row, fn {_key, value} -> is_nil(value) end)
 
-      assert Guardian.Storage.dump_table(table) == [stored]
+      assert Guardian.Test.Storage.dump_table(table) == [stored]
 
       {:ok, response} =
         call_tool("query", %{"sql" => "SELECT name, score FROM #{table}"})
@@ -344,7 +344,7 @@ defmodule Guardian.Web.MCP.ClientTest do
                    [%{"success" => true, "event" => %{"value" => 2}}],
              }
 
-      assert Guardian.Storage.dump_table(table) == [hd(events), List.last(events)]
+      assert Guardian.Test.Storage.dump_table(table) == [hd(events), List.last(events)]
 
       conn =
         Plug.Test.conn(:post, "/api/json/send_events", Map.put(arguments, "table", http_table))
@@ -375,7 +375,7 @@ defmodule Guardian.Web.MCP.ClientTest do
                  "results" => [%{"success" => true, "event" => expected}],
                }
 
-        assert Guardian.Storage.dump_table(table) == [
+        assert Guardian.Test.Storage.dump_table(table) == [
                  Guardian.Storage.Flattening.flatten_event(event),
                ]
       end
@@ -400,7 +400,7 @@ defmodule Guardian.Web.MCP.ClientTest do
                    ),
                }
 
-      assert Guardian.Storage.dump_table(table) == []
+      assert Guardian.Test.Storage.dump_table(table) == []
     end
 
     test "malformed requests produce tool errors with messages before any writes" do
@@ -422,7 +422,7 @@ defmodule Guardian.Web.MCP.ClientTest do
         assert response["isError"] == true
         [%{"type" => "text", "text" => message}] = response["content"]
         assert is_binary(message) and byte_size(message) > 0
-        assert Guardian.Storage.dump_table(table) == []
+        assert Guardian.Test.Storage.dump_table(table) == []
       end
     end
 
@@ -449,7 +449,7 @@ defmodule Guardian.Web.MCP.ClientTest do
           |> Guardian.Web.MainRouter.call(nil)
 
         assert conn.status == if(headers == [{"x-api-key", @ingest_api_key}], do: 403, else: 401)
-        assert Guardian.Storage.dump_table(table) == []
+        assert Guardian.Test.Storage.dump_table(table) == []
       end
     end
   end

@@ -23,7 +23,7 @@ defmodule Guardian.Query.EvaluationTestCase do
     [^result, ^result | _] = Guardian.Query.Evaluation.eval(multirow, source) |> Column.to_list()
 
     ^result = Guardian.Query.Evaluation.eval(row, source)
-    ^result = Guardian.Query.Evaluation.eval(row, Guardian.Query.Evaluation.pre_eval(source))
+    ^result = Guardian.Query.Evaluation.eval(row, Guardian.Test.ConstantFolding.pre_eval(source))
 
     result
   end

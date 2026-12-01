@@ -43,7 +43,7 @@ defmodule Guardian.Storage.ReadableSegmentsTest do
       refute Process.alive?(segment)
       eventually(fn -> table not in Guardian.Storage.table_names() end)
       assert Guardian.Storage.schema(table) == %{}
-      assert Guardian.Storage.table_row_count(table) == 0
+      assert Guardian.Test.Storage.table_row_count(table) == 0
     end
 
     test "an old file that was never loaded is deleted, but not a fresh one or a temp file" do
@@ -72,12 +72,12 @@ defmodule Guardian.Storage.ReadableSegmentsTest do
       store_segment(table, new_id, [%{"shared" => 2}, %{"shared" => 3}])
 
       assert Map.keys(Guardian.Storage.schema(table)) == ["old_only", "shared"]
-      assert Guardian.Storage.table_row_count(table) == 3
+      assert Guardian.Test.Storage.table_row_count(table) == 3
 
       :ok = delete_segment(old_id)
 
       eventually(fn -> Map.keys(Guardian.Storage.schema(table)) == ["shared"] end)
-      assert Guardian.Storage.table_row_count(table) == 2
+      assert Guardian.Test.Storage.table_row_count(table) == 2
       assert table in Guardian.Storage.table_names()
       assert {:ok, _segment} = get_segment(new_id)
     end

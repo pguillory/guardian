@@ -50,14 +50,8 @@ defmodule Guardian.Query.Evaluation do
   - Null propagation is efficient
   - Type-specific operations are optimized
 
-  ## Constant folding (tests only)
-
-  `pre_eval/1` folds constant subexpressions into literals (`x + (1 + 2)` becomes
-  `x + 3`), leaving identifiers and non-deterministic functions (`curdate()`,
-  `curtime()`, `current_date()`, `current_timestamp()`, `date()`, `now()`,
-  `random()`, `generate_uuid()`) unevaluated. Queries do not use it: the planner
-  evaluates expressions as written. `Guardian.Query.EvaluationTestCase` uses it to cross-check
-  that folding first gives the same result.
+  Queries do no constant folding: the planner evaluates expressions as written, and
+  constants are evaluated per segment as constant columns.
 
   ## Performance
 
@@ -73,8 +67,6 @@ defmodule Guardian.Query.Evaluation do
   See `ARCHITECTURE.md` for query evaluation details.
   """
 
-  alias Guardian.AST
-  alias Guardian.AST.Node.Operators.ListLiteral
   alias Guardian.AST.Parser
   alias Guardian.Query.ColumnOrConstant
   alias Guardian.Query.Constant
@@ -83,17 +75,6 @@ defmodule Guardian.Query.Evaluation do
   alias Guardian.Query.Evaluation.SegmentSnapshot
   alias Guardian.Storage
   import ColumnOrConstant
-
-  @non_deterministic_functions [
-    {"curdate", 0},
-    {"curtime", 0},
-    {"current_date", 0},
-    {"current_timestamp", 0},
-    {"date", 0},
-    {"generate_uuid", 0},
-    {"now", 0},
-    {"random", 0},
-  ]
 
   def eval(expr) do
     eval(%{}, expr)
@@ -199,50 +180,5 @@ defmodule Guardian.Query.Evaluation do
 
   def context_count(%{} = _event) do
     1
-  end
-
-  def pre_eval(source) when is_binary(source) do
-    {:ok, expr} = AST.parse_expression(source)
-
-    expr
-    |> pre_eval()
-    |> AST.unparse()
-  end
-
-  def pre_eval(expr) do
-    pre = fn
-      %Guardian.AST.Node.Identifier{} = expr, acc ->
-        {expr, [false | acc]}
-
-      %Guardian.AST.Node.FunctionCall{name: name, args: args} = expr, acc
-      when {name, length(args)} in @non_deterministic_functions ->
-        {expr, [false | acc]}
-
-      expr, acc ->
-        {expr, [true | acc]}
-    end
-
-    post = fn
-      expr, [true | acc] ->
-        %Constant{value: value, count: 1} = Eval.eval(expr, %{})
-        expr = value_to_literal(value)
-        {expr, acc}
-
-      expr, [false, _ | acc] ->
-        {expr, [false | acc]}
-    end
-
-    {expr, _} = AST.traverse(expr, [true], pre, post)
-    expr
-  end
-
-  defp value_to_literal(value) do
-    true = Guardian.Storage.Value.valid?(value)
-
-    if is_list(value) do
-      %ListLiteral{exprs: Enum.map(value, &value_to_literal/1)}
-    else
-      %Guardian.AST.Node.Literal{value: value}
-    end
   end
 end

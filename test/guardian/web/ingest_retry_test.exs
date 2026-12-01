@@ -34,7 +34,7 @@ defmodule Guardian.Web.IngestRetryTest do
               %{"status" => 200, "results" => [%{"success" => true, "event" => %{"value" => 1}}]}}
 
     assert post(params) == {200, %{"status" => 200, "duplicate" => true, "failed_events" => 0}}
-    assert Guardian.Storage.dump_table(table) == params["events"]
+    assert Guardian.Test.Storage.dump_table(table) == params["events"]
 
     for changed <- [
           Map.put(params, "events", [%{"value" => 2}]),
@@ -49,7 +49,7 @@ defmodule Guardian.Web.IngestRetryTest do
                 }}
     end
 
-    assert Guardian.Storage.dump_table(table) == params["events"]
+    assert Guardian.Test.Storage.dump_table(table) == params["events"]
   end
 
   test "per-table scope and absent/null keys retain ordinary ingest behavior" do
@@ -59,15 +59,15 @@ defmodule Guardian.Web.IngestRetryTest do
     params = %{"table" => first, "events" => [event], "idempotency_key" => "same-key"}
     assert {200, %{"results" => [_]}} = post(params)
     assert {200, %{"results" => [_]}} = post(Map.put(params, "table", second))
-    assert Guardian.Storage.dump_table(first) == [event]
-    assert Guardian.Storage.dump_table(second) == [event]
+    assert Guardian.Test.Storage.dump_table(first) == [event]
+    assert Guardian.Test.Storage.dump_table(second) == [event]
 
     for params <- [Map.delete(params, "idempotency_key"), Map.put(params, "idempotency_key", nil)] do
       assert {200, %{"results" => [_]}} = post(params)
       assert {200, %{"results" => [_]}} = post(params)
     end
 
-    assert length(Guardian.Storage.dump_table(first)) == 5
+    assert length(Guardian.Test.Storage.dump_table(first)) == 5
   end
 
   test "keys are validated before claims and corrected invalid requests can reuse the key" do
@@ -77,7 +77,7 @@ defmodule Guardian.Web.IngestRetryTest do
     for key <- ["", true, 1, [], %{}, String.duplicate("x", 129), String.duplicate("雪", 43)] do
       assert {400, %{"info" => info}} = post(Map.put(valid, "idempotency_key", key))
       assert info =~ "idempotency_key"
-      assert Guardian.Storage.dump_table(table) == []
+      assert Guardian.Test.Storage.dump_table(table) == []
     end
 
     assert {:error, message} =
@@ -104,7 +104,7 @@ defmodule Guardian.Web.IngestRetryTest do
       assert post(params) ==
                {200, %{"status" => 200, "duplicate" => true, "failed_events" => failed}}
 
-      assert length(Guardian.Storage.dump_table(table)) == length(events) - failed
+      assert length(Guardian.Test.Storage.dump_table(table)) == length(events) - failed
     end
   end
 
@@ -162,6 +162,6 @@ defmodule Guardian.Web.IngestRetryTest do
                 "info" => "idempotency_key outcome is unknown; events may have been stored",
               }}
 
-    assert Guardian.Storage.dump_table(table) == []
+    assert Guardian.Test.Storage.dump_table(table) == []
   end
 end

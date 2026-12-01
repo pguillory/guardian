@@ -1,6 +1,7 @@
 defmodule Guardian.StorageTest do
   use ExUnit.Case, async: true
   import Guardian.Storage
+  import Guardian.Test.Storage
   import Guardian.Test.Query, only: [run_sql: 1]
   import Guardian.Test.Segments, only: [await_persisted: 1]
 
@@ -41,7 +42,7 @@ defmodule Guardian.StorageTest do
   end
 
   # Guardian.Storage.Value accepts a map value, but no column holds one, so the segment refuses
-  # it. Guardian.Storage.append would flatten the map away instead.
+  # it. Guardian.Test.Storage.append would flatten the map away instead.
   test "a map value in a flattened row is refused by the segment", %{table: table} do
     assert_raise ArgumentError, "value cannot be stored", fn ->
       append_flattened(table, %{"a" => %{}})

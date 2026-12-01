@@ -54,7 +54,7 @@ defmodule Guardian.Rules.ServerTest do
     module = Guardian.Rules.lookup(table)
 
     assert {:ok, expected} =
-             Guardian.Rules.RuleSet.validate(%{"#{table}/a.gsql" => source}).tables[table]
+             Guardian.Test.Rules.validate(%{"#{table}/a.gsql" => source}).tables[table]
 
     assert module.hash() == expected.hash
     assert module.table() == expected.table

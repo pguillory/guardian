@@ -20,7 +20,7 @@ defmodule Guardian.Storage.MutableSegmentsTest do
 
     # Handed off without waiting for another row to arrive.
     assert get_mutable_segments(table) == []
-    assert Guardian.Storage.table_row_count(table) == 2
+    assert Guardian.Test.Storage.table_row_count(table) == 2
     assert {:ok, 2} = Guardian.Storage.Segment.count(segment)
   end
 end

@@ -116,7 +116,7 @@ Event ingestion:
 Guardian.Engine.ingest_events(table, events)
   -> validate storage-safe values
   -> the table's rules (Guardian.Rules.Runner, in the caller), then validate their outputs
-  -> Guardian.Storage.append(table, event)
+  -> Guardian.Storage.append_flattened_result(table, flat_row)
 ```
 
 Query execution:

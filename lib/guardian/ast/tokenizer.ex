@@ -57,52 +57,6 @@ defmodule Guardian.AST.Tokenizer do
     @punctuation
   end
 
-  def truncate_after_semicolon(source) do
-    truncate_after_semicolon(source, 0, 0)
-  end
-
-  def truncate_after_semicolon(source, row, col) do
-    tokens = scanned_tokens(source)
-    {tokens_before_reversed, tokens_after} = split_tokens_at_row_col(tokens, row, col)
-    tokens_after = Enum.take_while(tokens_after, &(not match?({:punctuation, ";"}, &1)))
-    tokens = Enum.reverse(tokens_before_reversed, tokens_after)
-
-    tokens
-    |> Enum.map(fn {_type, raw_token} -> raw_token end)
-    |> Enum.join()
-  end
-
-  defp split_tokens_at_row_col(tokens, target_row, target_col) do
-    split_tokens_at_row_col(tokens, [], target_row, target_col, 0, 0)
-  end
-
-  defp split_tokens_at_row_col(tokens, acc, target_row, target_col, row, col)
-       when row > target_row or (row == target_row and col >= target_col) do
-    with [{:whitespace, _} | _] <- tokens,
-         [{:punctuation, ";"} | acc] <- acc do
-      {acc, []}
-    else
-      _ ->
-        {acc, tokens}
-    end
-  end
-
-  defp split_tokens_at_row_col([], acc, _target_row, _target_col, _row, _col) do
-    {acc, []}
-  end
-
-  defp split_tokens_at_row_col(
-         [{_type, raw_token} = token | tokens],
-         acc,
-         target_row,
-         target_col,
-         row,
-         col
-       ) do
-    {row, col} = end_position(raw_token, row, col)
-    split_tokens_at_row_col(tokens, [token | acc], target_row, target_col, row, col)
-  end
-
   def position(source, remaining_tokens) do
     scanned_tokens(source)
     |> Enum.reverse()

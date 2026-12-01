@@ -1,5 +1,6 @@
 defmodule Guardian.Query.EvaluationTest do
   import Guardian.Query.Evaluation
+  import Guardian.Test.ConstantFolding
   use ExUnit.Case, async: true
 
   test "pre_eval" do

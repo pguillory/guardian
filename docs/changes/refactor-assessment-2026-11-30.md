@@ -42,6 +42,31 @@ as before (release still comes before activation). The size and path checks are 
 `with`, and the one-line `prepare/1` wrapper is gone. Errors, their order and their
 messages are unchanged.
 
+### P1 landed: test-only and dead code out of `lib/`
+
+Done as P1 below describes, with these specifics:
+
+- `Guardian.Test.Storage` (`libtest`) now holds `append/2`, `dump_table/1` and
+  `table_row_count/1`, with the same 5 s segment reads and kind-only exits as before.
+  Segment's bang readers (`count!/1`, `keys!/1`, `get_column!/2`) are gone, and
+  `storage/AGENTS.md` lists the new helper among the exceptions that may read
+  internals. `delete_table/1` and `delete_segment/1` stay, as the operator's
+  remote-console deletion path.
+- `Segment.full/2` and its call handler are gone. The storage tests that checked it
+  read the segment's state, and the golden-file test checks that a loaded segment
+  refuses a row.
+- `Tokenizer.truncate_after_semicolon/1,3` had no caller but its own test, so it was
+  deleted with that test, like `Utils.simultaneously/2`.
+- Constant folding (`pre_eval/1` and its list of non-deterministic functions) moved to
+  `Guardian.Test.ConstantFolding`, and `RuleSet.validate/1`, a wrapper over
+  `prepare/1`, to `Guardian.Test.Rules.validate/1`.
+- `RuleSet.max_files/0` and `max_tables/0` and both commented-out blocks are deleted.
+  `RuleSet.valid_name?/1` and `error_key/1` are private, and `Rules.Server.lock_key/0`
+  is gone in favor of its module attribute. `Segment.normal_exit?/1`, whose one caller
+  was the moved row count, moved with it.
+
+Behavior-preserving; no product spec statement changes.
+
 ## Projects
 
 Each is independent of the others; sizes are S (an hour or two), M (a day) or L.

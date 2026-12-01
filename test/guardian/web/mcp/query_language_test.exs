@@ -44,7 +44,7 @@ defmodule Guardian.Web.MCP.QueryLanguageTest do
         {"#{table}/reference.gsql", example}
       end
 
-    assert Guardian.Rules.RuleSet.validate(files).errors == []
+    assert Guardian.Test.Rules.validate(files).errors == []
 
     assert rule_section =~ "TRACK accepts every aggregate listed under Aggregates"
   end

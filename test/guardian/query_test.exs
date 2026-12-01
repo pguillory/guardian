@@ -20,7 +20,7 @@
 #         # IO.inspect(unquote(table), label: "table")
 #         # IO.inspect(rows, label: "rows")
 #         # IO.inspect(unquote(source3), label: "source3")
-#         :ok = Guardian.Storage.append(unquote(table), rows)
+#         :ok = Guardian.Test.Storage.append(unquote(table), rows)
 #         assert run(unquote(source3)) == unquote(expected_result)
 #       end
 #     end
@@ -51,7 +51,7 @@ defmodule Guardian.QueryTest do
     # test_raise/1 (test build only) raises; any exception during evaluation behaves alike.
     setup do
       table = "worker_errors_#{System.unique_integer([:positive])}"
-      for v <- 1..5, do: :ok = Guardian.Storage.append(table, k: rem(v, 2), v: v)
+      for v <- 1..5, do: :ok = Guardian.Test.Storage.append(table, k: rem(v, 2), v: v)
       %{table: table}
     end
 
@@ -85,7 +85,7 @@ defmodule Guardian.QueryTest do
 
   test "a node that is not an expression fails the query, naming it" do
     table = "not_expressions_#{System.unique_integer([:positive])}"
-    :ok = Guardian.Storage.append(table, x: 1)
+    :ok = Guardian.Test.Storage.append(table, x: 1)
 
     assert_raise Guardian.Query.Error, "count() cannot be evaluated as an expression", fn ->
       run("select x from #{table} where count(*) > 1")
@@ -102,7 +102,7 @@ defmodule Guardian.QueryTest do
 
   test "an aggregate's Guardian.Query.Error reaches the caller with its message" do
     table = "top_n_errors_#{System.unique_integer([:positive])}"
-    for v <- 1..5, do: :ok = Guardian.Storage.append(table, k: rem(v, 2), v: v)
+    for v <- 1..5, do: :ok = Guardian.Test.Storage.append(table, k: rem(v, 2), v: v)
 
     assert_raise Guardian.Query.Error,
                  "min_n: n must be the same for every row of a group",
@@ -124,9 +124,9 @@ defmodule Guardian.QueryTest do
   end
 
   test "run" do
-    :ok = Guardian.Storage.append("t", k: "foo", v: 1)
-    :ok = Guardian.Storage.append("t", k: "foo", v: 2)
-    :ok = Guardian.Storage.append("t", k: "bar", v: 3)
+    :ok = Guardian.Test.Storage.append("t", k: "foo", v: 1)
+    :ok = Guardian.Test.Storage.append("t", k: "foo", v: 2)
+    :ok = Guardian.Test.Storage.append("t", k: "bar", v: 3)
 
     assert run("select v from t") == [[1], [2], [3]]
     assert run("select x, v from t") == [[nil, 1], [nil, 2], [nil, 3]]
@@ -206,14 +206,18 @@ defmodule Guardian.QueryTest do
     table = "nested_paths_test"
 
     :ok =
-      Guardian.Storage.append(table, %{
+      Guardian.Test.Storage.append(table, %{
         "user" => %{"name" => "Bob", "address" => %{"city" => "NYC"}},
       })
 
-    :ok = Guardian.Storage.append(table, %{"user" => %{"name" => "Alice"}, "n" => 1})
-    :ok = Guardian.Storage.append(table, %{"user" => %{"name" => "Bob"}, "n" => 2})
-    :ok = Guardian.Storage.append(table, %{"users" => [%{"name" => "Joe"}, %{"name" => "Ann"}]})
-    :ok = Guardian.Storage.append(table, %{"grid" => [[%{"x" => 1}, %{"x" => 2}], [%{"x" => 3}]]})
+    :ok = Guardian.Test.Storage.append(table, %{"user" => %{"name" => "Alice"}, "n" => 1})
+    :ok = Guardian.Test.Storage.append(table, %{"user" => %{"name" => "Bob"}, "n" => 2})
+
+    :ok =
+      Guardian.Test.Storage.append(table, %{"users" => [%{"name" => "Joe"}, %{"name" => "Ann"}]})
+
+    :ok =
+      Guardian.Test.Storage.append(table, %{"grid" => [[%{"x" => 1}, %{"x" => 2}], [%{"x" => 3}]]})
 
     assert run("select user.name from #{table}") == [["Bob"], ["Alice"], ["Bob"], [nil], [nil]]
     assert run("select n from #{table} where user.name = 'Bob'") == [[nil], [2]]
@@ -249,21 +253,21 @@ defmodule Guardian.QueryTest do
     table = "case_sensitive_test"
 
     :ok =
-      Guardian.Storage.append(table, %{
+      Guardian.Test.Storage.append(table, %{
         "userId" => 1,
         "user" => %{"firstName" => "Bob"},
         "n" => 10,
       })
 
     :ok =
-      Guardian.Storage.append(table, %{
+      Guardian.Test.Storage.append(table, %{
         "userId" => 2,
         "user" => %{"firstName" => "Ann"},
         "n" => 20,
       })
 
     :ok =
-      Guardian.Storage.append(table, %{
+      Guardian.Test.Storage.append(table, %{
         "userId" => 2,
         "user" => %{"firstName" => "Ann"},
         "n" => 30,
@@ -287,7 +291,7 @@ defmodule Guardian.QueryTest do
 
   test "two spellings are two columns" do
     table = "case_two_spellings_test"
-    :ok = Guardian.Storage.append(table, %{"userId" => 1, "userid" => 2, "n" => 3})
+    :ok = Guardian.Test.Storage.append(table, %{"userId" => 1, "userid" => 2, "n" => 3})
 
     assert run("select userId, userid from #{table}") == [[1, 2]]
 
@@ -299,8 +303,8 @@ defmodule Guardian.QueryTest do
 
   test "aliases and LET names match exactly and keep their case" do
     table = "case_alias_test"
-    :ok = Guardian.Storage.append(table, %{"n" => 1})
-    :ok = Guardian.Storage.append(table, %{"n" => 2})
+    :ok = Guardian.Test.Storage.append(table, %{"n" => 1})
+    :ok = Guardian.Test.Storage.append(table, %{"n" => 2})
 
     assert [{_statement, ["Total"]}] =
              Guardian.Query.Resolver.resolve("select n as Total from #{table}")
@@ -312,7 +316,7 @@ defmodule Guardian.QueryTest do
 
   test "keywords and function names match in any case; table names do not" do
     table = "case_words_test"
-    :ok = Guardian.Storage.append(table, %{"n" => 1})
+    :ok = Guardian.Test.Storage.append(table, %{"n" => 1})
 
     assert run("SeLeCt CoUnT(*), Sum(n), LOWER('A') FrOm #{table}") == [[1, 1, "a"]]
     assert run("select count() from CASE_WORDS_TEST") == [[0]]
@@ -324,7 +328,7 @@ defmodule Guardian.QueryTest do
 
   test "LET and labels" do
     table = "case_let_test"
-    :ok = Guardian.Storage.append(table, %{"total" => 5, "n" => 1})
+    :ok = Guardian.Test.Storage.append(table, %{"total" => 5, "n" => 1})
 
     assert [{statement, ["total", "n"]}] =
              Guardian.Query.Resolver.resolve(
@@ -372,14 +376,14 @@ defmodule Guardian.QueryTest do
   end
 
   test "show tables" do
-    :ok = Guardian.Storage.append("show_tables_test", x: 1)
+    :ok = Guardian.Test.Storage.append("show_tables_test", x: 1)
 
     tables = run("show tables") |> Enum.map(&hd/1)
     assert "show_tables_test" in tables
   end
 
   test "desc" do
-    :ok = Guardian.Storage.append("desc_test", name: "alice", score: 100)
+    :ok = Guardian.Test.Storage.append("desc_test", name: "alice", score: 100)
 
     keys = run("desc desc_test") |> Enum.map(&hd/1)
     assert "name" in keys
@@ -390,10 +394,10 @@ defmodule Guardian.QueryTest do
     table = "comparison_fast_path_test_#{System.unique_integer([:positive])}"
 
     for x <- [10, 2.5, nil, "s", true, [3]] do
-      :ok = Guardian.Storage.append(table, %{"k" => inspect(x), "x" => x})
+      :ok = Guardian.Test.Storage.append(table, %{"k" => inspect(x), "x" => x})
     end
 
-    :ok = Guardian.Storage.append(table, %{"k" => "missing"})
+    :ok = Guardian.Test.Storage.append(table, %{"k" => "missing"})
 
     assert Enum.sort(run("select k from #{table} where x > 0")) == [["10"], ["2.5"]]
     assert Enum.sort(run("select k from #{table} where 0 <= x")) == [["10"], ["2.5"]]
@@ -425,7 +429,7 @@ defmodule Guardian.QueryTest do
           %{"tags" => 7},
           %{"a" => 2, "tags" => nil},
         ] do
-      :ok = Guardian.Storage.append(table, row)
+      :ok = Guardian.Test.Storage.append(table, row)
     end
 
     assert_queries = fn ->
@@ -458,7 +462,7 @@ defmodule Guardian.QueryTest do
           %{"users" => [%{"name" => "Sue", "age" => 4}, %{"age" => 5}]},
           %{"grid" => [[%{"x" => 1}, %{"x" => 2}], [%{"x" => 3}]]},
         ] do
-      :ok = Guardian.Storage.append(table, row)
+      :ok = Guardian.Test.Storage.append(table, row)
     end
 
     # Flattening drops trailing nils from list columns: Sue's list loses the missing
@@ -500,7 +504,7 @@ defmodule Guardian.QueryTest do
   describe "execute" do
     test "runs one statement, labeled before LET" do
       table = "execute_test_#{System.unique_integer([:positive])}"
-      :ok = Guardian.Storage.append(table, %{"N" => 1})
+      :ok = Guardian.Test.Storage.append(table, %{"N" => 1})
 
       assert Guardian.Query.execute("let x = N + 1; select x, N from #{table}") ==
                {:ok, ["x", "N"], [[2, 1]]}
@@ -527,7 +531,7 @@ defmodule Guardian.QueryTest do
 
     test "labels each column of a LET name standing for *" do
       table = "execute_star_test_#{System.unique_integer([:positive])}"
-      :ok = Guardian.Storage.append(table, %{"a" => 1, "b" => 2})
+      :ok = Guardian.Test.Storage.append(table, %{"a" => 1, "b" => 2})
 
       assert Guardian.Query.execute("let x = *; select x from #{table}") ==
                {:ok, ["a", "b"], [[1, 2]]}

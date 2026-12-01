@@ -92,7 +92,7 @@ defmodule Guardian.Rules.IngestTest do
     }
 
     assert [{:ok, ^stored}] = ingest(table, [event])
-    assert Guardian.Storage.dump_table(table) == [stored]
+    assert Guardian.Test.Storage.dump_table(table) == [stored]
 
     # WHERE false leaves the field as sent.
     assert [{:ok, %{"user.secret" => 1, "env" => "dev", "has_card" => false}}] ==
@@ -114,7 +114,7 @@ defmodule Guardian.Rules.IngestTest do
                %{"user" => %{"name" => "Bob"}, "tags" => [%{"a" => 1}], "Email" => "A@B.COM"},
              ])
 
-    assert Guardian.Storage.dump_table(table) == [
+    assert Guardian.Test.Storage.dump_table(table) == [
              %{
                "user" => "redacted",
                "user.name" => "Bob",
@@ -127,7 +127,7 @@ defmodule Guardian.Rules.IngestTest do
 
     # The result is the stored row, so the rule's `user` and the sender's `user.name`
     # are both there, as separate columns.
-    assert [reported] == Guardian.Storage.dump_table(table)
+    assert [reported] == Guardian.Test.Storage.dump_table(table)
   end
 
   test "reads: unknown fields are null, names match exactly" do
@@ -168,7 +168,7 @@ defmodule Guardian.Rules.IngestTest do
     with_rules(%{"#{table}/r.gsql" => "SET #{long_name} = 1; SET ok = 1"})
     assert [{:ok, reported}] = ingest(table, [%{"x" => 1}])
     assert reported == %{"x" => 1, "ok" => 1}
-    assert Guardian.Storage.dump_table(table) == [%{"x" => 1, "ok" => 1}]
+    assert Guardian.Test.Storage.dump_table(table) == [%{"x" => 1, "ok" => 1}]
   end
 
   test "arithmetic with no good value stores null, and integer overflow wraps" do
@@ -176,7 +176,10 @@ defmodule Guardian.Rules.IngestTest do
     with_rules(%{"#{table}/r.gsql" => "SET x = div(a, 0); SET y = a * 2; SET z = sqrt(-a)"})
     assert [{:ok, reported}] = ingest(table, [%{"a" => 9_223_372_036_854_775_807}])
     assert reported == %{"a" => 9_223_372_036_854_775_807, "x" => nil, "y" => -2, "z" => nil}
-    assert Guardian.Storage.dump_table(table) == [%{"a" => 9_223_372_036_854_775_807, "y" => -2}]
+
+    assert Guardian.Test.Storage.dump_table(table) == [
+             %{"a" => 9_223_372_036_854_775_807, "y" => -2},
+           ]
   end
 
   test "a regular expression past its backtracking limit gives null, not a failure" do
@@ -189,7 +192,7 @@ defmodule Guardian.Rules.IngestTest do
     evil = String.duplicate("a", 5_000) <> "b"
     assert [{:ok, reported}] = ingest(table, [%{"a" => evil}])
     assert %{"x" => nil, "y" => nil} = reported
-    assert Guardian.Storage.dump_table(table) == [%{"a" => evil}]
+    assert Guardian.Test.Storage.dump_table(table) == [%{"a" => evil}]
   end
 
   test "non-object events and tables without rules behave as before" do

@@ -1,6 +1,7 @@
 defmodule Guardian.Rules.RuleSetTest do
   use ExUnit.Case, async: true
   import Guardian.Rules.RuleSet
+  import Guardian.Test.Rules, only: [validate: 1]
 
   defp messages(files) do
     files |> validate() |> Map.fetch!(:errors) |> Enum.map(& &1.message)
