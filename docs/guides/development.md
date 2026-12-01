@@ -2,9 +2,9 @@
 
 ## Prerequisites
 
-- Elixir and Erlang/OTP: the image pins Elixir 1.20.5 and OTP 29.1.3 in the
-  [`Dockerfile`](../../Dockerfile). The local Homebrew setup uses the same Elixir
-  1.20.5 and OTP 29.1.3.
+- Elixir and Erlang/OTP: the versions the image pins as `ELIXIR_VERSION` and
+  `OTP_VERSION` in the [`Dockerfile`](../../Dockerfile), their one home. The local
+  Homebrew setup uses the same versions.
 - a C toolchain
 - `epmd`, which ships with Erlang, for the multi-node tests
 
@@ -27,7 +27,7 @@ elixir --version
 erl -noshell -eval '{ok, V} = file:read_file(filename:join([code:root_dir(), "releases", erlang:system_info(otp_release), "OTP_VERSION"])), io:put_chars(V), halt().'
 ```
 
-The installed runtime is OTP 29.1.3 with wxWidgets 3.2.12. When installing
+The `erlang` formula pulls in wxWidgets as well. When installing
 Homebrew runtimes, inspect dependency changes first; keep
 `HOMEBREW_NO_AUTO_UPDATE=1` and `HOMEBREW_NO_INSTALL_CLEANUP=1` set during a
 targeted switch. Do not run an unqualified `brew upgrade`: it can move `elixir` or

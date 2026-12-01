@@ -536,6 +536,31 @@ privately, not in this repository.
 - [x] otp-29: build the image on Erlang/OTP 29.1.3 and move the local toolchain to
       it; system.md 10.4 records the dependency policy and the remaining holds (peri,
       Elixir 1.21) (`docs/changes/otp-29.md`)
+- [x] toolchain-version-home: the exact Elixir and OTP versions are named only in the
+      Dockerfile's build args; AGENTS.md, the development guide and system.md point
+      there, and a deployment test fails if another doc names them
+      (`docs/changes/refactor-assessment-2026-11-30.md`)
+- [x] rules-write-lock-release: the rule write releases its lock in one place instead
+      of seven branches; errors and their order unchanged
+      (`docs/changes/refactor-assessment-2026-11-30.md`)
+- [x] refactor-assessment-2026-11-30: a survey for behavior-preserving refactors;
+      toolchain-version-home and rules-write-lock-release landed with it, and the items
+      below are its proposals and possible bugs
+      (`docs/changes/refactor-assessment-2026-11-30.md`)
+- [ ] refactor-test-only-code: move test-only functions out of `lib/` and delete dead
+      ones (assessment P1)
+- [ ] refactor-web-caller: one home for MCP caller fields and the query recorders'
+      bounded send (assessment P2)
+- [ ] refactor-cluster-lookups: move the cluster-wide lookups under Query, keeping
+      remotely called names (assessment P3)
+- [ ] refactor-parser-duplicate-clause: one helper for the parser's five
+      duplicate-clause checks (assessment P4)
+- [ ] refactor-table-name-check: one table-name check returning the error message
+      (assessment P5)
+- [ ] check-partition-readiness: GROUP BY partitions skip no unready peer, unlike
+      `Cluster.connected_nodes/0`; confirm and decide (assessment possible bug 1)
+- [ ] metadata-failure-message: `Cluster.Metadata` inspects a raw failure reason into
+      a caller-facing error (assessment possible bug 2)
 - [x] mcp-serialized-tool-calls: upgrade Anubis to 2.2 so MCP sessions run
       independently, keeping the wire callers see
       (`docs/changes/mcp-serialized-tool-calls.md`)

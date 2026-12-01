@@ -158,11 +158,11 @@ Storage's shutdown budget plus the connector's drain (20 s at worst). The rest o
 
 ## Development
 
-Local Homebrew uses Elixir 1.20.5 with `erlang` (OTP 29.1.3).
-[`docs/guides/development.md`](docs/guides/development.md) is the one home for the
-toolchain, setup, hook installation and the
-checks: read it before running or changing them. Run `mix format` first; the
-pre-commit hook runs the checks the guide lists.
+The exact Elixir and OTP versions are pinned once, in the `Dockerfile`, and local
+Homebrew matches them. [`docs/guides/development.md`](docs/guides/development.md) is
+the one home for the toolchain, setup, hook installation and the checks: read it
+before running or changing them. Run `mix format` first; the pre-commit hook runs the
+checks the guide lists.
 
 Tests must not require PostgreSQL, Memcached, GeoIP files, or other external services.
 No CI: never add GitHub Actions or other hosted CI; tests run locally at commit time.

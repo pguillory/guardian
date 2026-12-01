@@ -21,7 +21,7 @@ Where behavior was not verified, this document says so.
 
 ## 1. The shape of the system
 
-Guardian is one Elixir release (OTP 29, Elixir 1.20 in the production image) with
+Guardian is one Elixir release (on the Elixir and OTP the `Dockerfile` pins) with
 three native components written in C. Each machine runs the whole system: HTTP and
 MCP interfaces, the ingest path, a columnar storage engine over files on the
 machine's own disk, and a query engine. Machines that can see each other form a
@@ -1449,14 +1449,15 @@ need no configuration beyond the cookie.
 
 ### 10.1 Build
 
-The `Dockerfile` is a two-stage build. The builder (hexpm Elixir 1.20.5 on OTP 29.1.3,
-Debian trixie) installs a C toolchain, fetches and
-compiles production dependencies (cached separately from source), writes the git
-commit into `priv/commit` for `Guardian.Build.commit/0`, and builds the release. The runner
-image is plain Debian with only the runtime libraries, the release, and a pinned and
-checksummed cloudflared binary for the target architecture (one `FROM scratch` stage
-per architecture, selected by `TARGETARCH`). Its
-CMD is `bin/fly-start`, which starts Guardian (it works the same off Fly). When
+The `Dockerfile` is a two-stage build. The builder (the hexpm Elixir/OTP
+image at the versions the `ELIXIR_VERSION` and `OTP_VERSION` build args pin, Debian
+trixie) installs a C toolchain, fetches and compiles production dependencies (cached
+separately from source), writes the git commit into `priv/commit` for
+`Guardian.Build.commit/0`, and builds the release. The runner image is plain Debian
+with only the runtime libraries, the release, and a pinned and checksummed cloudflared
+binary for the target architecture (one `FROM scratch` stage per architecture,
+selected by `TARGETARCH`). Its CMD is `bin/fly-start`, which starts Guardian (it
+works the same off Fly). When
 `TUNNEL_TOKEN` is set (and `GUARDIAN_TUNNEL` is not `off`), it also runs a cloudflared
 connector beside Guardian: an outbound Cloudflare Tunnel, so the operator's Cloudflare
 Workers can reach Guardian through a Workers VPC binding instead of the public edge
@@ -1565,11 +1566,11 @@ concrete reason, listed here and rechecked every pass:
    `~> 0.11.2`, so peri 0.12 waits for an Anubis release that accepts it rather than
    running Anubis on a version it doesn't declare.
 3. Elixir 1.21: as of November 30, 2026 only release candidates exist. The image
-   stays on the newest stable Elixir, 1.20.5.
+   stays on the newest stable Elixir 1.20 patch.
 
 Known gaps in taken versions, also rechecked every pass:
 
-1. OTP 29.1.3 embeds PCRE2 10.47, older than the 10.48 that OTP 28.5.0.9 had
+1. The image's OTP 29 patch embeds PCRE2 10.47, older than the 10.48 its OTP 28 build had
    ([otp-29](../changes/otp-29.md)). `RLIKE` and `replace` patterns run on it; move on
    when an OTP 29 patch ships PCRE2 10.48 or later.
 
@@ -1589,8 +1590,10 @@ Standing constraints:
    only a C toolchain; don't add a dependency that needs a system library without
    weighing the install cost.
 
-The image uses Elixir 1.20.5 on OTP 29.1.3. See the
-[development guide](../guides/development.md) for the local Homebrew toolchain.
+The image's exact Elixir and OTP versions are the `ELIXIR_VERSION` and `OTP_VERSION`
+build args in the `Dockerfile`, their one home; other docs point there rather than repeat
+them. See the [development guide](../guides/development.md) for the local Homebrew
+toolchain.
 
 ## 11. Testing
 

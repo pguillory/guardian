@@ -451,6 +451,36 @@ defmodule Guardian.DeploymentTest do
     end
   end
 
+  # The Dockerfile's build args are the one home of the exact Elixir and OTP
+  # versions; other docs point there, so a bump edits one file. Change documents and
+  # TODO.md record history and keep the versions they name.
+  test "only the Dockerfile names the exact Elixir and OTP versions" do
+    root = Path.expand("../..", __DIR__)
+    dockerfile = File.read!(Path.join(root, "Dockerfile"))
+
+    versions =
+      for arg <- ~w(ELIXIR_VERSION OTP_VERSION) do
+        [_, version] = Regex.run(~r/^ARG #{arg}=(\S+)$/m, dockerfile)
+        version
+      end
+
+    {output, 0} = System.cmd("git", ["ls-files", "-z", "*.md"], cd: root)
+
+    docs =
+      output
+      |> String.split("\0", trim: true)
+      |> Enum.reject(&(String.starts_with?(&1, "docs/changes/") or &1 == "TODO.md"))
+
+    assert "docs/guides/development.md" in docs
+
+    for doc <- docs, version <- versions do
+      pattern = ~r/(?<![\d.])#{Regex.escape(version)}(?!\.?\d)/
+
+      refute File.read!(Path.join(root, doc)) =~ pattern,
+             "#{doc} names #{version}; point to the Dockerfile instead"
+    end
+  end
+
   describe "the Fly guide" do
     setup do
       guide = File.read!(Path.expand("../../docs/guides/fly.md", __DIR__))
