@@ -1,11 +1,11 @@
 defmodule Guardian.Test.ConstantFolding do
   @moduledoc """
   Folds constant subexpressions into literals (`x + (1 + 2)` becomes `x + 3`), leaving
-  identifiers and non-deterministic functions unevaluated. Queries do no folding: the
-  planner evaluates expressions as written, and constants are evaluated per segment as
-  constant columns. `Guardian.Query.EvaluationTestCase` uses this to cross-check that
-  folding first gives the same result, so a function that is not deterministic must be
-  listed in `@non_deterministic_functions`.
+  identifiers and non-deterministic functions unevaluated. Queries do no general
+  folding: constants are evaluated per segment as constant columns (except a WHERE's
+  bounds on a column, `Guardian.Query.Pruning`). `Guardian.Query.EvaluationTestCase`
+  uses this to cross-check that folding first gives the same result, so a function
+  that is not deterministic must be listed in `@non_deterministic_functions`.
   """
 
   alias Guardian.AST

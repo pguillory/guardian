@@ -31,6 +31,12 @@ There is no user namespace; queries see every table. Preserve query-time aggrega
 and scalar function behavior. Add functions under `query/function/`, register them in
 `Guardian.Query.Function`, and test through `Guardian.Query.EvaluationTestCase`.
 
+Segment pruning (`Guardian.Query.Pruning`, `docs/architecture/system.md` 5.3) must never
+drop a matching row: a segment is skipped only when its ranges prove no row passes the
+WHERE, so a change to a comparison operator's semantics (which types compare, and how)
+must change Pruning with it. A bound used for pruning is evaluated once and substituted
+into the WHERE, so rows are filtered with the same value.
+
 `Guardian.Query.execute/1` is the entry point for SQL text: it resolves (the Resolver labels
 each statement's columns from its pre-LET form, a `*` by its table's column names),
 requires exactly one statement, and runs it, returning a `Guardian.Query.Error` from
@@ -62,8 +68,9 @@ the same cap, so a worker's peak can roughly double
 during a replace; a helper heap kill gives null for that value, not a `:killed`
 exit.
 Query code reads stored segments only by ID, and only in `Guardian.Query.Evaluation`:
-`snapshot!/1` calls `Guardian.Storage.segment_row_count/1` and `read_column/2` calls
-`Guardian.Storage.get_column/2` (no timeout). Both turn
+`snapshot!/1` calls `Guardian.Storage.segment_row_count/1`, `read_column/2` calls
+`Guardian.Storage.get_column/2`, and `may_match?/2` calls `Guardian.Storage.segment_range/2`
+(no timeout). Each turns
 `{:error, {:segment_unavailable, reason}}` into a `Guardian.Query.Error` naming the segment.
 AST nodes read columns through `read_column/2`, never from Guardian.Storage. Query code never
 holds a segment PID or calls a Storage internal module (`lib/guardian/storage/AGENTS.md`,
@@ -100,7 +107,8 @@ and in review. Tests may use any Query module.
    and the function modules its operators share (`Function.Concat`,
    `Function.DateAdd`, `Function.DateSub`).
 3. Everything else is internal to Query: `Planner`, `Executor`, `Resolver`,
-   `Sorting`, `DistributedStream`, `Failure`, `WorkerErrors`, `URL` and `VirtualTable.Schema`.
+   `Sorting`, `DistributedStream`, `Failure`, `WorkerErrors`, `URL`, `Pruning` and
+   `VirtualTable.Schema`.
 
 Modules in tiers 1 and 2 carry a moduledoc. Internal modules that carry one keep it
 (for example DistributedStream's failure contract and Failure's message bounds); the

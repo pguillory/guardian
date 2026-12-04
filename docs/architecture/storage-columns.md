@@ -48,6 +48,8 @@ Key functions:
 - `filter(data_column, bool_column)`: Filter values by boolean mask
 - Type conversion: `to_boolean`, `to_string`, `number_to_false`, `number_to_true`
 - `min_max_number(column)`: Returns `{min, max}` tuple
+- `min_max_string(column)`: The least and greatest strings (Erlang binary order, as `<`
+  compares them), as copies, or `{nil, nil}`
 
 Column states:
 
@@ -233,7 +235,7 @@ If NIF causes crashes:
 
 3. Type coercion is nil-happy: Most operations return nil for incompatible types rather than raising errors. This is intentional for query robustness.
 
-4. Metadata doesn't include min/max: Use `min_max_number(column)` separately. Not stored in metadata tuple.
+4. Metadata doesn't include min/max: Use `min_max_number(column)` and `min_max_string(column)` separately. Not stored in metadata tuple.
 
 5. List metadata is shallow: `list_count` counts list values but doesn't recurse into list contents. Lists are opaque at metadata level.
 

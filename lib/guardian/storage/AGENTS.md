@@ -14,8 +14,8 @@ which hold no processes. Everything else here is internal and marked
 `@moduledoc false`: `Guardian.Storage.Segment`, `MutableSegments`, `ReadableSegments`,
 `SegmentExpiration`, `Segment.Registration`, `SegmentFile`, `Guardian.Storage.Schema`,
 `BlobStore`, `Mmap`, and the `@doc false` function `Guardian.Storage.get_segment/1`. Code outside
-`lib/guardian/storage` names a segment by its ID and reads it with `Guardian.Storage.segment_row_count/1`
-or `Guardian.Storage.get_column/2`; it never holds a segment PID or calls an internal module.
+`lib/guardian/storage` names a segment by its ID and reads it with `Guardian.Storage.segment_row_count/1`,
+`Guardian.Storage.get_column/2` or `Guardian.Storage.segment_range/2`; it never holds a segment PID or calls an internal module.
 There is no xref check: keep to this by convention and in review. Tests under
 `test/guardian/storage` may use the internals. Other tests and the shared helpers in `libtest`
 may use them only to set up a segment's state or inject faults into its process
@@ -54,6 +54,9 @@ dead, and the supervisor and its crash report log it.
    won't map, fails a match and crashes the segment. There is no task, no queue of full
    segments and no cached copy.
 5. It stays in ReadableSegments, served from the mapping, until expiry or deletion.
+   Once persisted it answers `range/2` (a column's number and string min/max, which
+   queries use to skip it), computing each key's range on first request and keeping
+   it; before that it answers `:unknown`, since its rows may still change.
 
 ReadableSegments and MutableSegments are plain registries of the same
 `Segment.Registration` tuple: register, deregister, look up, and monitor. Neither links a

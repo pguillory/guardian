@@ -16,9 +16,13 @@ defmodule Guardian.Query.PlannerTest do
       {:from, nil} ->
         {:from, nil}
 
-      {:from, from_expr} ->
+      {:from, from_expr, []} ->
         from_expr = Guardian.AST.unparse(from_expr)
         {:from, from_expr}
+
+      {:from, from_expr, conditions} ->
+        from_expr = Guardian.AST.unparse(from_expr)
+        {:from, from_expr, conditions}
 
       {:where, where_expr} ->
         where_expr = Guardian.AST.unparse(where_expr)

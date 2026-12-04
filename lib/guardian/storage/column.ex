@@ -65,6 +65,14 @@ defmodule Guardian.Storage.Column do
   defdelegate or_oper(column1, column2), to: NIF
   defdelegate not_oper(column1), to: NIF
   defdelegate min_max_number(column), to: NIF
+
+  @doc """
+  The least and greatest strings of a column (not inside lists), ordered as Erlang
+  orders binaries, which is how `<` compares strings: `{min, max}`, or `{nil, nil}`
+  without strings. For a packed column both are sub-binaries of it, holding no memory
+  of their own (and keeping it alive); for a mutable column, copies.
+  """
+  defdelegate min_max_string(column), to: NIF
   defdelegate number_to_false(column), to: NIF
   defdelegate number_to_true(column), to: NIF
   defdelegate to_boolean(column), to: NIF

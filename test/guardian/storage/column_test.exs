@@ -287,6 +287,45 @@ defmodule Guardian.Storage.ColumnTest do
     assert from_list([-3, -2.5, -3.5]) |> min_max_number() === {-3.5, -2.5}
   end
 
+  test "min_max_string" do
+    assert from_list(["b", "a", "c"]) |> min_max_string() === {"a", "c"}
+    assert from_list([nil, "b", 1, 2.5, true, ["a"], "c"]) |> min_max_string() === {"b", "c"}
+    assert from_list([nil, 1, ["a"]]) |> min_max_string() === {nil, nil}
+    assert from_list([]) |> min_max_string() === {nil, nil}
+
+    # Erlang's binary order, as `<` compares strings: byte by byte, a prefix first, the
+    # empty string least, bytes above 127 after ASCII.
+    assert from_list(["ab", "a", "abc"]) |> min_max_string() === {"a", "abc"}
+    assert from_list(["a", "", "b"]) |> min_max_string() === {"", "b"}
+    assert from_list(["é", "z", "Z"]) |> min_max_string() === {"Z", "é"}
+
+    assert from_list(["2026-12-01 00:00:01", "2026-11-30 23:59:59", "2026-12-01 00:00:00"])
+           |> min_max_string() === {"2026-11-30 23:59:59", "2026-12-01 00:00:01"}
+
+    # Agrees with Enum.min/max (which use `<`) on many values.
+    values = for i <- 1..10_000, do: Integer.to_string(:erlang.phash2(i), 36)
+    assert from_list(values) |> min_max_string() === {Enum.min(values), Enum.max(values)}
+
+    # A packed column's long bounds are sub-binaries of it, not copies (the VM copies
+    # a sub-binary under 64 bytes, which costs nothing to speak of).
+    long_a = String.duplicate("a", 1000)
+    long_b = String.duplicate("b", 1000)
+    packed = from_list([long_b, long_a])
+    assert {^long_a, ^long_b} = {min, max} = min_max_string(packed)
+    assert :binary.referenced_byte_size(min) == byte_size(packed)
+    assert :binary.referenced_byte_size(max) == byte_size(packed)
+
+    # A packed column held at a bit offset answers the same.
+    <<_::1, unaligned::bitstring>> = <<0::1, packed::binary>>
+    assert min_max_string(unaligned) === {long_a, long_b}
+
+    # A mutable column answers the same.
+    column = new(0)
+    :ok = column |> pad(0) |> append("m")
+    :ok = column |> pad(1) |> append("k")
+    assert min_max_string(column) === {"k", "m"}
+  end
+
   test "to_boolean" do
     assert from_list([nil]) |> to_boolean() |> to_list() == [nil]
     assert from_list([false]) |> to_boolean() |> to_list() == [false]

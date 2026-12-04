@@ -1942,6 +1942,78 @@ static ERL_NIF_TERM min_max_number_nif(ErlNifEnv * env, int argc, const ERL_NIF_
   return enif_make_tuple2(env, min_term, max_term);
 }
 
+// Orders two strings as Erlang orders binaries: byte by byte, then a proper prefix first.
+static int compare_strings(const char * a, size_t a_size, const char * b, size_t b_size) {
+  size_t size = a_size < b_size ? a_size : b_size;
+  int result = size > 0 ? memcmp(a, b, size) : 0;
+  if (result != 0) {
+    return result;
+  }
+  return a_size < b_size ? -1 : (a_size > b_size ? 1 : 0);
+}
+
+// The least and greatest string values of a column's top layer, in Erlang's binary order,
+// or {nil, nil} when it holds no strings. For a packed column they are sub-binaries of
+// it, so they hold no memory of their own; for a mutable column, copies.
+static ERL_NIF_TERM min_max_string_nif(ErlNifEnv * env, int argc, const ERL_NIF_TERM argv[]) {
+  struct stack stack1;
+  ErlNifBinary packed_column;
+
+  if (argc != 1) {
+    return enif_make_badarg(env);
+  }
+
+  // Inspected once: for a binary at a bit offset, each inspection makes its own aligned
+  // copy, and the sub-binary offsets below must come from the one the strings were
+  // read from.
+  int packed = enif_inspect_binary(env, argv[0], &packed_column);
+
+  if (packed) {
+    unpack_stack(&stack1, packed_column.data, packed_column.size);
+    assert_valid_stack(&stack1);
+  } else if (!get_stack_from_resource_or_binary(env, argv[0], &stack1)) {
+    return enif_make_badarg(env);
+  }
+
+  struct column column1 = stack1.columns[0];
+  const uint64_t string_count = column1.header->string_count;
+
+  if (string_count == 0) {
+    return enif_make_tuple2(env, nil_atom, nil_atom);
+  }
+
+  const char * values = column1.string_values;
+  const char * min_value = values;
+  const char * max_value = values;
+  size_t min_size = (size_t) column1.string_sizes[0];
+  size_t max_size = min_size;
+
+  for (uint64_t i = 0; i < string_count; i++) {
+    size_t size = (size_t) column1.string_sizes[i];
+    if (compare_strings(values, size, min_value, min_size) < 0) {
+      min_value = values;
+      min_size = size;
+    }
+    if (compare_strings(values, size, max_value, max_size) > 0) {
+      max_value = values;
+      max_size = size;
+    }
+    values += size;
+  }
+
+  ERL_NIF_TERM min_term;
+  ERL_NIF_TERM max_term;
+  if (packed) {
+    const unsigned char * base = packed_column.data;
+    min_term = enif_make_sub_binary(env, argv[0], (size_t) ((const unsigned char *) min_value - base), min_size);
+    max_term = enif_make_sub_binary(env, argv[0], (size_t) ((const unsigned char *) max_value - base), max_size);
+  } else {
+    memcpy(enif_make_new_binary(env, min_size, &min_term), min_value, min_size);
+    memcpy(enif_make_new_binary(env, max_size, &max_term), max_value, max_size);
+  }
+  return enif_make_tuple2(env, min_term, max_term);
+}
+
 static ERL_NIF_TERM number_to_false_nif(ErlNifEnv * env, int argc, const ERL_NIF_TERM argv[]) {
   struct stack stack1;
 
@@ -2112,6 +2184,7 @@ static ErlNifFunc nif_funcs[] = {
   {"or_oper", 2, or_nif},
   {"not_oper", 1, not_nif},
   {"min_max_number", 1, min_max_number_nif},
+  {"min_max_string", 1, min_max_string_nif},
   {"number_to_false", 1, number_to_false_nif},
   {"number_to_true", 1, number_to_true_nif},
   {"to_boolean", 1, to_boolean_nif},

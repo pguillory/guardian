@@ -645,6 +645,11 @@ seconds since 1970 UTC. `date(ts)` and `format_timestamp` also require the
 space-separated format without a suffix. Comparison and sorting remain plain
 string operations.
 
+A query that bounds `timestamp` (or any column) by a constant, such as
+`timestamp > date_sub(now(), INTERVAL 1 HOUR)`, reads only the stored segments whose
+values can fall within the bound, so a time-windowed query reads about the window's
+share of the table (section 7).
+
 ## 7. Queries
 
 Full reference: [`query_language.md`](../../lib/guardian/web/mcp/query_language.md). Summary of
@@ -740,7 +745,12 @@ the shipped surface:
    query without `LIMIT` runs as if it had `LIMIT 10000`, so a bigger result is cut
    to 10,000 rows with no sign that more matched. That includes `SHOW TABLES` and
    `DESC`, which are queries too. Rows scanned or aggregated don't count, so an
-   aggregate reads everything. Nothing caps a result's size in bytes (section 12).
+   aggregate reads every row that can pass its `WHERE`. A `WHERE` with an AND-ed
+   comparison (`<`, `<=`, `>`, `>=`, `BETWEEN`) of a column with a constant skips the
+   persisted segments whose values cannot satisfy it; segments still being written are
+   always read. Skipping never changes which rows match. Such a constant, `now()`
+   included, is evaluated once per query, so every row is compared with the same
+   value. Nothing caps a result's size in bytes (section 12).
    Each process a query runs in, on every machine, has a fixed 256 MiB heap limit; a
    process killed for exceeding it fails the query with "a query process was killed;
    it may have exceeded its 256 MiB heap limit; narrow the query with WHERE, LIMIT or

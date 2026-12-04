@@ -31,11 +31,20 @@ defmodule Guardian.Query.Executor do
     [%SegmentSnapshot{columns: %{}, count: 1}]
   end
 
-  defp step({:from, %Guardian.AST.Node.Identifier{name: "schema"}}, nil = _stream, _errors) do
+  # The virtual table has no stored segments to skip.
+  defp step(
+         {:from, %Guardian.AST.Node.Identifier{name: "schema"}, _conditions},
+         nil = _stream,
+         _errors
+       ) do
     Guardian.Query.VirtualTable.Schema.snapshots()
   end
 
-  defp step({:from, %Guardian.AST.Node.Identifier{name: table}}, nil = _stream, errors) do
+  defp step(
+         {:from, %Guardian.AST.Node.Identifier{name: table}, conditions},
+         nil = _stream,
+         errors
+       ) do
     Guardian.Cluster.connected_nodes()
     |> DistributedStream.fan_out(fn node ->
       {node, 0}
@@ -48,7 +57,13 @@ defmodule Guardian.Query.Executor do
     |> DistributedStream.flat_map(fn segment_id when is_binary(segment_id) ->
       # Guarded like evaluation, so a segment that is gone fails the query with a
       # Guardian.Query.Error naming it, and no crash report.
-      WorkerErrors.guard(errors, fn -> [Evaluation.snapshot!(segment_id)] end)
+      WorkerErrors.guard(errors, fn ->
+        if Evaluation.may_match?(segment_id, conditions) do
+          [Evaluation.snapshot!(segment_id)]
+        else
+          []
+        end
+      end)
     end)
   end
 

@@ -50,8 +50,9 @@ defmodule Guardian.Query.Evaluation do
   - Null propagation is efficient
   - Type-specific operations are optimized
 
-  Queries do no constant folding: the planner evaluates expressions as written, and
-  constants are evaluated per segment as constant columns.
+  Queries do no general constant folding: constants are evaluated per segment as
+  constant columns. The one exception is a constant compared with a column in a WHERE,
+  which `Guardian.Query.Pruning` evaluates once so the query can skip segments.
 
   ## Performance
 
@@ -107,6 +108,22 @@ defmodule Guardian.Query.Evaluation do
       {:ok, count} -> %SegmentSnapshot{segment: segment_id, count: count}
       {:error, {:segment_unavailable, reason}} -> segment_unavailable!(segment_id, reason)
     end
+  end
+
+  @doc """
+  Whether a stored segment may hold rows meeting `conditions`
+  (`Guardian.Query.Pruning.prepare/1`), from its range of each key the conditions name
+  (`Guardian.Storage.segment_range/2`). A segment that is still writable, or not yet
+  written to its file, always may. Raises `Guardian.Query.Error` naming the segment
+  like `snapshot!/1`.
+  """
+  def may_match?(segment_id, conditions) when is_binary(segment_id) do
+    Guardian.Query.Pruning.may_match?(conditions, fn key ->
+      case Storage.segment_range(segment_id, key) do
+        {:ok, range} -> range
+        {:error, {:segment_unavailable, reason}} -> segment_unavailable!(segment_id, reason)
+      end
+    end)
   end
 
   @doc """

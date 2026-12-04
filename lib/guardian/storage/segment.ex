@@ -33,6 +33,9 @@ defmodule Guardian.Storage.Segment do
   # `snapshots`: packed copies of mutable columns padded to the current `count`, made
   # here and kept until the row count changes.
   #
+  # `ranges` caches `range/2`'s answer per stored key once the segment is persisted,
+  # when its columns can no longer change.
+  #
   # `segment_id` and `table` come first so that a crash report, which prints the state
   # truncated, names the segment before its columns.
   @enforce_keys [:count, :capacity, :columns]
@@ -51,6 +54,7 @@ defmodule Guardian.Storage.Segment do
     max_age_owner: nil,
     age_timer: nil,
     snapshots: %{},
+    ranges: %{},
   ]
 
   @doc """
@@ -235,6 +239,22 @@ defmodule Guardian.Storage.Segment do
     read(segment, {:get_column, key}, timeout)
   end
 
+  @doc """
+  The range of `key`'s values, for skipping a segment a query cannot match:
+  `{:ok, %{numbers: {min, max}, strings: {min, max}}}`, each pair `{nil, nil}` when the
+  column holds no such values (a missing column holds none). Strings are ordered as `<`
+  orders them. Only a persisted segment knows its range, since its rows can no longer
+  change; any other segment answers `{:ok, :unknown}`. A persisted segment computes a
+  stored key's range the first time it is asked and keeps it; its strings are
+  sub-binaries of the mapped column.
+  """
+  @spec range(pid(), String.t(), timeout()) ::
+          {:ok, %{numbers: {term(), term()}, strings: {term(), term()}} | :unknown}
+          | read_error()
+  def range(segment, key, timeout \\ :infinity) when is_binary(key) do
+    read(segment, {:range, key}, timeout)
+  end
+
   def init(opts) do
     # A trapped exit from SegmentSupervisor at shutdown runs `terminate`, which writes
     # the file of a segment not yet persisted.
@@ -322,6 +342,30 @@ defmodule Guardian.Storage.Segment do
       end)
 
     {:reply, {:ok, schema}, state}
+  end
+
+  def handle_call({:range, _key}, _, %{persisted: false} = state) do
+    {:reply, {:ok, :unknown}, state}
+  end
+
+  def handle_call({:range, key}, _, state) do
+    case state.ranges do
+      %{^key => range} ->
+        {:reply, {:ok, range}, state}
+
+      # Not cached: queries name arbitrary columns, and remembering each would grow
+      # the segment's state without bound.
+      %{} when not is_map_key(state.columns, key) ->
+        {:reply, {:ok, %{numbers: {nil, nil}, strings: {nil, nil}}}, state}
+
+      # The strings are sub-binaries of the mapped column, which the segment holds
+      # anyway, so caching them costs no copy of a long value.
+      %{} ->
+        column = Map.fetch!(state.columns, key)
+        range = %{numbers: Column.min_max_number(column), strings: Column.min_max_string(column)}
+        # A copy, so the key holds no reference to the query that named it.
+        {:reply, {:ok, range}, put_in(state.ranges[:binary.copy(key)], range)}
+    end
   end
 
   def handle_call({:get_column, key}, _, state) do

@@ -8,6 +8,7 @@ defmodule Guardian.Query.Planner do
   alias Guardian.AST.Node.Statements.SelectStatement
   alias Guardian.Aggregation
   alias Guardian.Query.Limits
+  alias Guardian.Query.Pruning
 
   @doc """
   The plan's steps for a top-level SELECT. A statement without LIMIT is planned as if it
@@ -15,7 +16,31 @@ defmodule Guardian.Query.Planner do
   statements planning builds inside (HAVING's two halves) are not limited.
   """
   def query_plan(%SelectStatement{limit_expr: nil} = statement) do
-    plan_steps(%{statement | limit_expr: %Literal{value: Limits.max_result_rows()}})
+    query_plan(%{statement | limit_expr: %Literal{value: Limits.max_result_rows()}})
+  end
+
+  # The virtual schema table has no segments to skip, so its WHERE stays as written.
+  def query_plan(%SelectStatement{from_expr: %Identifier{name: "schema"} = from_expr} = statement) do
+    statement
+    |> plan_steps()
+    |> Enum.map(fn
+      {:from, ^from_expr} -> {:from, from_expr, []}
+      step -> step
+    end)
+  end
+
+  def query_plan(%SelectStatement{from_expr: %Identifier{} = from_expr} = statement) do
+    # A stored table's segments that no row of which can pass the WHERE are skipped
+    # (`Guardian.Query.Pruning`): its FROM step carries the conditions, and the WHERE
+    # its constant bounds, evaluated once.
+    {where_expr, conditions} = Pruning.prepare(statement.where_expr)
+
+    %{statement | where_expr: where_expr}
+    |> plan_steps()
+    |> Enum.map(fn
+      {:from, ^from_expr} -> {:from, from_expr, conditions}
+      step -> step
+    end)
   end
 
   def query_plan(%SelectStatement{} = statement) do

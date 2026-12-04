@@ -864,8 +864,10 @@ to other machines (section 7). Other statements resolve without leaving the node
 `Guardian.Query.Planner.query_plan/1` rewrites a SELECT into an ordered list of steps by peeling
 clauses off from the outside in (`Guardian.Query.Executor` runs them):
 
-1. `{:from, table}`: list segments on every node (or a one-row column snapshot for
-   SELECT without FROM, or the virtual schema table as one column snapshot).
+1. `{:from, table, conditions}`: list segments on every node, skipping those whose
+   ranges rule out the WHERE (below), or `{:from, nil}`, a one-row column snapshot
+   for SELECT without FROM. The virtual schema table is one column snapshot, with no
+   conditions and its WHERE left as written.
 2. `{:select_where, exprs, where}` or `{:select, exprs}` and `{:where, expr}`:
    evaluate expressions per segment, filtering by the WHERE column.
 3. `{:group_by, keys, aggregates}`: aggregate. A select list that mixes aggregates
@@ -880,10 +882,33 @@ clauses off from the outside in (`Guardian.Query.Executor` runs them):
    are selected ahead of the statement's own, so these steps carry only each key's
    direction (`:asc` or `:desc`) and the integer limit.
 
-There is no cost model and no index: every plan scans every segment of the table.
-The query path does no constant folding (the test helper
-`Guardian.Test.ConstantFolding` folds, to cross-check evaluation); constants are
-evaluated per segment as constant columns, which is cheap.
+There is no cost model and no index. The one way a plan reads less than the whole
+table is segment pruning (`Guardian.Query.Pruning`): each AND-ed conjunct of a stored
+table's WHERE that compares a column with a constant (`<`, `<=`, `>`, `>=` either way
+round, or BETWEEN) becomes a condition carried by the FROM step. Before reading a
+segment, the worker asks the segment its range of each named column
+(`Guardian.Storage.segment_range/2`, through `Guardian.Query.Evaluation.may_match?/2`)
+and skips it when some condition can hold for none of its rows. A comparison is true
+only for two numbers or two strings, so a number bound is checked against the
+segment's number range and a string bound against its string range; a column the
+segment lacks has neither and rules it out. Only persisted segments know their range;
+a writable or not-yet-written segment answers `:unknown` and is always read. A
+persisted segment computes a column's range (two NIF scans of that column,
+`Column.min_max_number/1` and `min_max_string/1`) the first time it is asked and keeps
+it in its state for its life; its string bounds are sub-binaries of the mapped
+column, so a long value is not copied. A column the segment lacks is answered without
+being remembered, so queries naming arbitrary columns don't grow its state. Nothing
+is stored in the file, and nothing is computed at load. Each node skips its own segments, in the FROM worker that would read them.
+
+A condition's constant is any expression without a column, an aggregate, `random()`
+or `generate_uuid()`, so `date_sub(now(), INTERVAL 1 HOUR)` qualifies. The planner
+evaluates it once and puts the value in the WHERE in its place, so rows are filtered
+with exactly the bound segments were skipped with: `now()` read per row would move
+past it during the query. That is the only constant folding on the query path (the
+test helper `Guardian.Test.ConstantFolding` folds more, to cross-check evaluation);
+other constants are evaluated per segment as constant columns, which is cheap. A
+bound that evaluates to something other than a number or string (null, a boolean, a
+list) is left as written and gives no condition.
 
 ### 5.4 Distributed execution
 
@@ -902,7 +927,8 @@ holds back producers.
 How Guardian's plan maps onto stages:
 
 1. FROM fans out one worker per connected node. That worker lists the node's own
-   segments for the table and, in the same stage, evaluates the SELECT and WHERE
+   segments for the table, skips those the WHERE's conditions rule out (5.3), and, in
+   the same stage, evaluates the SELECT and WHERE
    expressions against each segment in turn. Data never leaves the node it is stored
    on; only result rows travel. Each node scans with a single worker per query.
 2. GROUP BY repartitions: each row is sent to one of the cluster's aggregation

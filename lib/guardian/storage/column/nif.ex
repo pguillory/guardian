@@ -41,6 +41,7 @@ defmodule Guardian.Storage.Column.NIF do
     or_oper: 2,
     not_oper: 1,
     min_max_number: 1,
+    min_max_string: 1,
     number_to_false: 1,
     number_to_true: 1,
     to_boolean: 1,

@@ -186,6 +186,12 @@ SELECT count() FROM web_requests WHERE timestamp >= '2026-10-01 00:00:00' AND ti
 SELECT path, count() FROM web_requests WHERE timestamp > date_sub(now(), INTERVAL 1 HOUR) GROUP BY path
 ```
 
+A bound like these, a column compared (`<`, `<=`, `>`, `>=`, `BETWEEN`) with a constant
+and ANDed with the rest of the `WHERE`, lets the query skip stored data that cannot
+match, so a narrow time window is fast even on a large table. A bound inside `OR` or
+`NOT`, or computed from a column, gives no such skip. The constant, `now()` included,
+is evaluated once per query.
+
 Time arithmetic (`date_add`/`adddate`, `date_sub`/`subdate`, timestamp `+` or `-`
 seconds, `to_seconds`/`unix_timestamp`) accepts only UTC `YYYY-MM-DD HH:MM:SS`:
 exactly 19 bytes with a space. Numeric offsets (`+02:00`, `-0500`, `+02`, even

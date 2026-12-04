@@ -20,6 +20,7 @@ defmodule Guardian.Storage do
   - `append_flattened/2`, `append_flattened_result/2` - Store a row
   - `segment_ids/1` - The IDs of a table's segments on this node
   - `segment_row_count/1`, `get_column/2` - Read a segment by ID
+  - `segment_range/2` - A segment's range of values in one column, by ID
   - `schema/1`, `table_names/0`, `merge_schemas/2` - Inferred schemas
   - `delete_table/1`, `delete_segment/1` - Delete segments (the operator's remote
     console; no interface calls them)
@@ -172,6 +173,21 @@ defmodule Guardian.Storage do
         result -> result
       end
     end)
+  end
+
+  @doc """
+  The range of a segment's values in column `key`, by segment ID, so a query can skip a
+  segment none of whose rows can match: `{:ok, %{numbers: {min, max}, strings: {min,
+  max}}}` (a pair is `{nil, nil}` when the column holds no such values; strings are
+  ordered as `<` orders them), or `{:ok, :unknown}` for a segment whose rows may still
+  change (writable, or not yet written to its file), which must be read. Resolves the
+  ID and fails like `segment_row_count/1`.
+  """
+  @spec segment_range(String.t(), String.t()) ::
+          {:ok, %{numbers: {term(), term()}, strings: {term(), term()}} | :unknown}
+          | {:error, {:segment_unavailable, term()}}
+  def segment_range(segment_id, key) when is_binary(segment_id) and is_binary(key) do
+    read_segment(segment_id, &Segment.range(&1, key))
   end
 
   defp read_segment(segment_id, read) do

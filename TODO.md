@@ -280,6 +280,15 @@ privately, not in this repository.
 
 ## Queries
 
+- [x] segment-range-pruning: a WHERE that ANDs column-vs-constant comparisons skips
+      persisted segments whose column ranges can't match, so time-windowed queries
+      read only the window's segments; the constant is evaluated once per query
+      (`docs/changes/segment-range-pruning.md`)
+- [ ] query-log-segment-counts: record how many segments each query read and skipped
+      in the `queries` table, so pruning's effect is visible in production (follow-up
+      to segment-range-pruning; needs per-node counts carried back to the query
+      process)
+
 - [x] case-sensitive-identifiers: field, column and table names keep their case and
       match exactly; rule field names are flat, SET and UNSET act on exactly the named
       column, and RowIndex and the ambiguous-column error are gone

@@ -72,6 +72,39 @@ defmodule Guardian.Storage.SegmentTest do
     assert get_column(loaded, "b") == {:ok, b}
   end
 
+  test "only a persisted segment knows a column's range, and keeps it" do
+    table = "segment_test_#{System.unique_integer([:positive])}"
+    segment_id = Guardian.SegmentID.generate()
+    filename = Guardian.Storage.SegmentFile.filename(table, segment_id)
+    on_exit(fn -> File.rm(filename) end)
+    {:ok, segment} = start_link(table: table, segment_id: segment_id)
+    assert range(segment, "t") == {:ok, :unknown}
+    :ok = segment_append(segment, %{"t" => "2026-12-02 00:00:00", "n" => 5})
+    :ok = segment_append(segment, %{"t" => "2026-12-01 00:00:00", "n" => 2.5})
+    :ok = segment_append(segment, %{"t" => 7, "long" => String.duplicate("x", 1000)})
+    assert range(segment, "t") == {:ok, :unknown}
+
+    :ok = persist(segment)
+
+    assert range(segment, "t") ==
+             {:ok, %{numbers: {7, 7}, strings: {"2026-12-01 00:00:00", "2026-12-02 00:00:00"}}}
+
+    assert range(segment, "n") == {:ok, %{numbers: {2.5, 5}, strings: {nil, nil}}}
+    assert range(segment, "missing") == {:ok, %{numbers: {nil, nil}, strings: {nil, nil}}}
+    # Absent keys are not remembered, so arbitrary column names can't grow the state.
+    assert Map.keys(:sys.get_state(segment).ranges) |> Enum.sort() == ["n", "t"]
+
+    # A long string bound is a sub-binary of the mapped column, not a copy.
+    {:ok, %{strings: {long, long}}} = range(segment, "long")
+    assert long == String.duplicate("x", 1000)
+    {:ok, column} = get_column(segment, "long")
+    assert :binary.referenced_byte_size(long) == :binary.referenced_byte_size(column)
+    refute :binary.referenced_byte_size(long) == byte_size(long)
+
+    {:ok, loaded} = start_link(load: filename)
+    assert range(loaded, "n") == {:ok, %{numbers: {2.5, 5}, strings: {nil, nil}}}
+  end
+
   test "a segment stopped for shutdown writes its file, one stopped normally does not" do
     table = "segment_test_#{System.unique_integer([:positive])}"
     [shutdown_id, normal_id] = for _ <- 1..2, do: Guardian.SegmentID.generate()
