@@ -545,6 +545,10 @@ privately, not in this repository.
 - [x] otp-29: build the image on Erlang/OTP 29.1.3 and move the local toolchain to
       it; system.md 10.4 records the dependency policy and the remaining holds (peri,
       Elixir 1.21) (`docs/changes/otp-29.md`)
+- [x] dep-pass-2026-12-05: no upgrades; Hex, OTP, Elixir and Debian at their newest
+      taken releases. cloudflared 2026.12.0 is too new under the week-or-two policy,
+      and peri and Elixir 1.21 are still held. Debian's OpenSSL DSA-6682-1 is not
+      reachable and waits for the next base image (`docs/changes/dep-pass-2026-12-05.md`)
 - [x] toolchain-version-home: the exact Elixir and OTP versions are named only in the
       Dockerfile's build args; AGENTS.md, the development guide and system.md point
       there, and a deployment test fails if another doc names them

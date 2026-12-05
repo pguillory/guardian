@@ -1599,7 +1599,7 @@ concrete reason, listed here and rechecked every pass:
 2. `peri` is transitive, at 0.11.3: Anubis 2.2.0, still its latest release, requires
    `~> 0.11.2`, so peri 0.12 waits for an Anubis release that accepts it rather than
    running Anubis on a version it doesn't declare.
-3. Elixir 1.21: as of November 30, 2026 only release candidates exist. The image
+3. Elixir 1.21: as of December 5, 2026 only release candidates exist. The image
    stays on the newest stable Elixir 1.20 patch.
 
 Known gaps in taken versions, also rechecked every pass:
@@ -1607,6 +1607,10 @@ Known gaps in taken versions, also rechecked every pass:
 1. The image's OTP 29 patch embeds PCRE2 10.47, older than the 10.48 its OTP 28 build had
    ([otp-29](../changes/otp-29.md)). `RLIKE` and `replace` patterns run on it; move on
    when an OTP 29 patch ships PCRE2 10.48 or later.
+2. The Debian base predates Debian's OpenSSL fix in DSA-6682-1 (December 4, 2026),
+   whose issues Guardian doesn't reach
+   ([dep-pass-2026-12-05](../changes/dep-pass-2026-12-05.md)); take it with the next
+   base image.
 
 Standing constraints:
 
